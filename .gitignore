@@ -1,0 +1,5 @@
+.env
+.vercel
+uploads/*
+!uploads/.gitkeep
+config/config.local.php

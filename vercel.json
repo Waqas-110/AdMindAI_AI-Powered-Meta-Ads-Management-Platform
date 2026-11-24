@@ -1,0 +1,18 @@
+{
+  "version": 2,
+  "functions": {
+    "index.php": { "runtime": "vercel-php@0.7.3" },
+    "auth/*.php": { "runtime": "vercel-php@0.7.3" },
+    "dashboard/*.php": { "runtime": "vercel-php@0.7.3" },
+    "admin/*.php": { "runtime": "vercel-php@0.7.3" },
+    "api/*.php": { "runtime": "vercel-php@0.7.3" },
+    "database/install.php": { "runtime": "vercel-php@0.7.3" }
+  },
+  "routes": [
+    { "src": "/config/(.*)", "status": 403, "dest": "/index.php" },
+    { "src": "/includes/(.*)", "status": 403, "dest": "/index.php" },
+    { "src": "/database/schema\\.sql", "status": 403, "dest": "/index.php" },
+    { "src": "/assets/(.*)", "dest": "/assets/$1" },
+    { "src": "/", "dest": "/index.php" }
+  ]
+}

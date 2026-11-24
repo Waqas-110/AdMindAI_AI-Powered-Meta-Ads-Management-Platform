@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 44" fill="none">
+  <rect x="2" y="2" width="40" height="40" rx="10" fill="url(#amLogoLight)"/>
+  <path d="M22 11L31 31H26.8L25 26.5H19L17.2 31H13L22 11ZM22 17.5L20.1 23H23.9L22 17.5Z" fill="#FFFFFF"/>
+  <circle cx="32" cy="12" r="3.2" fill="#34D399"/>
+  <text x="52" y="29" font-family="Segoe UI, system-ui, sans-serif" font-size="22" font-weight="800" fill="#1E1E2E">AdMind<tspan fill="#6C47FF">AI</tspan></text>
+  <defs>
+    <linearGradient id="amLogoLight" x1="2" y1="2" x2="42" y2="42" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#6C47FF"/>
+      <stop offset="1" stop-color="#A855F7"/>
+    </linearGradient>
+  </defs>
+</svg>
