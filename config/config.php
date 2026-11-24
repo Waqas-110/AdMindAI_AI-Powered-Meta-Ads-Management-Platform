@@ -9,14 +9,17 @@ function envVal(string $key, string $default = ''): string {
     return ($val !== false && $val !== '') ? $val : $default;
 }
 
-// ─── Auto-detect APP_URL (Vercel vs Local XAMPP) ─────────────────────────────
+// ─── Auto-detect APP_URL (Vercel vs Local XAMPP any port) ───────────────────
 $isVercel = (bool) getenv('VERCEL');
 if (envVal('APP_URL') !== '') {
     $detectedUrl = rtrim(envVal('APP_URL'), '/');
 } elseif ($isVercel && !empty($_SERVER['HTTP_HOST'])) {
     $detectedUrl = 'https://' . $_SERVER['HTTP_HOST'];
+} elseif (!empty($_SERVER['HTTP_HOST'])) {
+    $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+    $detectedUrl = $scheme . '://' . $_SERVER['HTTP_HOST'] . '/AdMindAI';
 } else {
-    $detectedUrl = 'http://localhost/AdMindAI';
+    $detectedUrl = 'http://localhost:8080/AdMindAI';
 }
 
 // ─── App Settings ────────────────────────────────────────────────────────────
