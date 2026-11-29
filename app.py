@@ -442,12 +442,29 @@ def admin_index():
             return redirect(url_for('admin_index'))
         uid = int(request.form.get('user_id') or 0)
         act = request.form.get('action', '')
-        if uid and uid != session['user_id'] and act == 'toggle_active':
+        if uid and uid != session['user_id']:
             u = db.session.get(User, uid)
             if u:
-                u.is_active = not u.is_active
-                db.session.commit()
-                flash('User status updated.', 'success')
+                if act == 'toggle_active':
+                    u.is_active = not u.is_active
+                    db.session.commit()
+                    flash(f'User {"activated" if u.is_active else "suspended"} successfully.', 'success')
+                elif act == 'delete_user':
+                    uname = u.full_name
+                    # Remove related data first
+                    ActivityLog.query.filter_by(user_id=uid).delete()
+                    db.session.delete(u)
+                    db.session.commit()
+                    flash(f'User "{uname}" deleted permanently.', 'success')
+                elif act == 'set_password':
+                    new_pw = request.form.get('new_password', '').strip()
+                    if len(new_pw) < 6:
+                        flash('Password must be at least 6 characters.', 'danger')
+                    else:
+                        u.password_hash = hash_password(new_pw)
+                        db.session.commit()
+                        log_activity(session['user_id'], 'admin_set_password', f'Admin set password for {u.email}')
+                        flash(f'Password updated for {u.email}.', 'success')
         return redirect(url_for('admin_index'))
 
     astats = get_admin_stats()
@@ -484,26 +501,91 @@ def dashboard_index():
         .outerjoin(Business, Campaign.business_id == Business.id)
         .filter(Campaign.user_id == uid)
         .order_by(Campaign.id.desc())
-        .limit(6)
         .all()
     )
+
+    # Preload latest AI recommendation per campaign
+    recs_by_camp = {}
+    for rec in AiRecommendation.query.filter_by(user_id=uid).order_by(AiRecommendation.id.desc()).all():
+        if rec.campaign_id and rec.campaign_id not in recs_by_camp:
+            recs_by_camp[rec.campaign_id] = rec
+
+    # Preload advertisement headline/media per campaign
+    ads_by_camp = {}
+    for ad in Advertisement.query.filter_by(user_id=uid).order_by(Advertisement.id.desc()).all():
+        if ad.campaign_id and ad.campaign_id not in ads_by_camp:
+            ads_by_camp[ad.campaign_id] = ad
+
     campaigns = []
     for c, bname in raw_campaigns:
-        ctr = round((c.clicks / c.impressions) * 100, 2) if c.impressions else 0
+        impr = int(c.impressions or 0)
+        clicks = int(c.clicks or 0)
+        spend = float(c.spend or 0)
+        budget = float(c.budget or 0)
+        ctr = round((clicks / impr) * 100, 2) if impr else 0.0
+        ad_obj = ads_by_camp.get(c.id)
+        media_url = c.media_url or (ad_obj.media_url if ad_obj else None)
+        is_video = bool(media_url and media_url.lower().endswith(('.mp4', '.mov', '.webm')))
+
+        # Compute Warning
+        if c.status == 'draft':
+            warning = 'Draft Ad: Launch this ad to start getting views & clicks.'
+            warning_level = 'warning'
+        elif c.status == 'paused':
+            warning = 'Paused: Ad delivery is stopped — no new views or clicks.'
+            warning_level = 'warning'
+        elif impr == 0:
+            warning = '0 Views: Check targeting, budget, or activate campaign.'
+            warning_level = 'danger'
+        elif budget > 0 and spend >= budget * 0.9:
+            warning = 'Budget Alert: 90%+ of budget spent — may stop soon.'
+            warning_level = 'warning'
+        elif impr > 100 and ctr < 1.0:
+            warning = f'Low CTR ({ctr}%): People see the ad but rarely click.'
+            warning_level = 'danger'
+        elif not media_url:
+            warning = 'No Media: Upload a photo or video to boost views.'
+            warning_level = 'warning'
+        else:
+            warning = 'Healthy: Views and clicks are performing normally.'
+            warning_level = 'ok'
+
+        # Compute AI Suggestion
+        rec = recs_by_camp.get(c.id)
+        if rec:
+            ai_suggestion = f"{rec.title}: {rec.description}"
+        elif not media_url:
+            ai_suggestion = 'Upload a short vertical video (Reels) or high-contrast product photo to increase views by 2x.'
+        elif c.status in ('draft', 'paused'):
+            ai_suggestion = 'Activate this ad with a clear CTA ("Shop Now" / "Message Us") and test 2 creatives for more views.'
+        elif ctr < 1.5:
+            ai_suggestion = 'Improve the first 3 seconds of your video/headline with a clear offer or discount to lift clicks.'
+        else:
+            ai_suggestion = 'Good engagement! Keep this creative running and duplicate to a broader lookalike audience for more views.'
+
         campaigns.append({
-            'id': c.id, 'name': c.name, 'platform': c.platform, 'status': c.status,
-            'budget': c.budget, 'spend': c.spend, 'impressions': c.impressions,
-            'clicks': c.clicks, 'ctr': ctr, 'is_demo': c.is_demo, 'business_name': bname,
+            'id': c.id,
+            'name': c.name,
+            'headline': ad_obj.headline if ad_obj else '',
+            'platform': c.platform,
+            'status': c.status,
+            'budget': budget,
+            'spend': spend,
+            'impressions': impr,
+            'clicks': clicks,
+            'conversions': int(c.conversions or 0),
+            'ctr': ctr,
+            'is_demo': c.is_demo,
+            'business_name': bname,
+            'media_url': media_url,
+            'is_video': is_video,
+            'warning': warning,
+            'warning_level': warning_level,
+            'ai_suggestion': ai_suggestion,
         })
 
     business = Business.query.filter_by(user_id=uid).order_by(Business.id.desc()).first()
     pending_recs = AiRecommendation.query.filter_by(user_id=uid, status='pending').count()
-
-    has_real_campaigns = len(campaigns) > 0
-    rev = list(reversed(campaigns))
-    chart_labels = [c['name'] for c in rev]
-    chart_spend = [float(c['spend'] or 0) for c in rev]
-    chart_clicks = [int(c['clicks'] or 0) for c in rev]
 
     return render_template(
         'dashboard/index.html',
@@ -513,10 +595,6 @@ def dashboard_index():
         campaigns=campaigns,
         business=business,
         pending_recs=pending_recs,
-        has_real_campaigns=has_real_campaigns,
-        chart_labels=chart_labels,
-        chart_spend=chart_spend,
-        chart_clicks=chart_clicks,
     )
 
 
@@ -1632,11 +1710,24 @@ def api_onboarding_launch():
 def dashboard_chat():
     uid = session['user_id']
     business = Business.query.filter_by(user_id=uid).order_by(Business.id.desc()).first()
+    business_json = None
+    if business:
+        business_json = {
+            'id': business.id,
+            'business_name': business.business_name,
+            'industry': business.industry or '',
+            'products_services': business.products_services or '',
+            'target_audience': business.target_audience or '',
+            'monthly_budget': float(business.monthly_budget or 0),
+            'currency': business.currency or 'PKR',
+            'marketing_goals': business.marketing_goals or '',
+        }
     return render_template(
         'dashboard/chat.html',
         page_title='AI Assistant',
         active_nav='chat',
         business=business,
+        business_json=business_json,
     )
 
 
@@ -1653,40 +1744,62 @@ def api_ai_chat():
 
     user_message = sanitize(data.get('message', ''), 1500)
     history = data.get('history', [])
+    language = sanitize(data.get('language', 'auto'), 10).lower()
 
     if not user_message:
         return jsonify({'error': 'Please enter a message.'}), 400
 
-    # Load business context if available
+    # Load business context — require Business Profile first
     business = Business.query.filter_by(user_id=uid).order_by(Business.id.desc()).first()
-    biz_context = ''
-    if business:
-        biz_context = (
-            f"User's Business: {business.business_name}\n"
-            f"Industry: {business.industry or 'Not specified'}\n"
-            f"Products/Services: {business.products_services or 'Not specified'}\n"
-            f"Target Audience: {business.target_audience or 'Not specified'}\n"
-            f"Monthly Budget: {business.monthly_budget} {business.currency}\n"
-            f"Marketing Goals: {business.marketing_goals or 'Not specified'}\n"
+    if not business:
+        msg = (
+            "Pehle apni **Business Profile** banayein! Business details ke bina main aapke liye campaign nahi bana sakta. "
+            "Upar 'Create Business Profile' button par click karein."
+            if language == 'ur'
+            else "Please create your **Business Profile** first before chatting about campaigns. Click 'Create Business Profile' to get started."
+        )
+        return jsonify({'success': True, 'response': msg, 'require_business': True})
+
+    biz_context = (
+        f"User's Business: {business.business_name}\n"
+        f"Industry: {business.industry or 'Not specified'}\n"
+        f"Products/Services: {business.products_services or 'Not specified'}\n"
+        f"Target Audience: {business.target_audience or 'Not specified'}\n"
+        f"Monthly Budget: {business.monthly_budget} {business.currency}\n"
+        f"Marketing Goals: {business.marketing_goals or 'Not specified'}\n"
+    )
+
+    if language == 'ur':
+        lang_instruction = (
+            "CRITICAL LANGUAGE RULE: The user explicitly selected URDU (Roman Urdu). "
+            "You MUST respond 100% in Roman Urdu (Urdu written in English letters). "
+            "Do NOT reply in English prose (except standard Meta Ads terms like CTR, CPM, Reels, or ad copy headlines if requested)."
+        )
+    elif language == 'en':
+        lang_instruction = (
+            "CRITICAL LANGUAGE RULE: The user explicitly selected ENGLISH. "
+            "You MUST respond 100% in clear, professional English. Do NOT use Urdu."
+        )
+    else:
+        lang_instruction = (
+            "LANGUAGE RULE: If the user writes in Roman Urdu, respond in Roman Urdu. "
+            "If the user writes in English, respond in English."
         )
 
     system_prompt = (
-        "You are AdMindAI — a smart, friendly, and expert digital marketing assistant. "
-        "You specialize in Meta Ads (Facebook & Instagram), marketing strategy, ad copy creation, keyword research, and campaign optimization. "
-        "\n\nLANGUAGE RULE (VERY IMPORTANT): "
-        "If the user writes in Roman Urdu (Urdu in English letters), you MUST respond entirely in Roman Urdu. "
-        "If the user writes in English, respond in English. "
-        "If mixed, match the dominant language. "
-        "NEVER mix languages mid-sentence. "
-        "Campaign content (headlines, ad copy, keywords) should always be in English unless the user explicitly requests otherwise. "
+        "You are AdMindAI — an expert Meta Ads (Facebook & Instagram) Campaign Assistant. "
+        "\n\nSTRICT TOPIC RULE (MANDATORY): "
+        "You MUST ONLY talk about ad campaigns (Meta Ads, campaign strategy, ad copy, target audience, budgets, photo/video ad creatives, views/clicks, and campaign optimization). "
+        "If the user asks about ANYTHING unrelated to ad campaigns (such as coding, weather, politics, jokes, general knowledge, recipes, personal chat, etc.), "
+        "politely refuse in their selected language and tell them you only discuss ad campaigns and how to grow their business with ads."
+        f"\n\n{lang_instruction}"
         "\n\nBEHAVIOR RULES: "
-        "1) Be conversational, helpful, and professional. "
-        "2) Ask one follow-up question at a time when collecting campaign information. "
-        "3) When you have enough info, offer to generate a full strategy. "
-        "4) Always be honest — never promise specific ROI or guaranteed results. "
-        "5) If the user asks to generate a strategy, generate a detailed structured one. "
-        "6) Format responses clearly using line breaks, bullets, and bold text where helpful. "
-        f"\n\nUSER BUSINESS CONTEXT:\n{biz_context if biz_context else 'No business profile set up yet. Help the user get started.'}"
+        "1) Be conversational, concise, helpful, and focused on campaigns. "
+        "2) Ask one follow-up question at a time when collecting campaign details. "
+        "3) Suggest practical ways to increase ad views, clicks, and conversions. "
+        "4) Always be honest — never guarantee specific ROI. "
+        "5) Format responses clearly with bullet points and bold text where helpful. "
+        f"\n\nUSER BUSINESS CONTEXT:\n{biz_context}"
     )
 
     # Build messages array with history
@@ -1699,12 +1812,119 @@ def api_ai_chat():
     messages.append({'role': 'user', 'content': user_message})
 
     # Call Groq AI with full conversation history
-    result = call_groq_messages(messages, temperature=0.75, max_tokens=1200)
+    result = call_groq_messages(messages, temperature=0.7, max_tokens=1200)
     if result['success']:
         ai_response = result['content']
         log_activity(uid, 'ai_chat', f'Chat message: {user_message[:50]}…')
         return jsonify({'success': True, 'response': ai_response})
     return jsonify({'error': result['content']}), 502
+
+
+@app.route('/api/ai/analyze-media', methods=['POST'])
+@login_required
+def api_ai_analyze_media():
+    uid = session['user_id']
+    if not verify_csrf_soft():
+        return jsonify({'error': 'Invalid CSRF token. Please refresh.'}), 403
+
+    business = Business.query.filter_by(user_id=uid).order_by(Business.id.desc()).first()
+    language = sanitize(request.form.get('language', 'en'), 10).lower()
+    if not business:
+        msg = (
+            'Pehle apni Business Profile banayein, phir photos aur videos upload karein.'
+            if language == 'ur'
+            else 'Please create your Business Profile first before uploading campaign media.'
+        )
+        return jsonify({'error': msg}), 400
+
+    uploaded_files = request.files.getlist('files')
+    if not uploaded_files:
+        return jsonify({'error': 'Please select at least one photo or video.'}), 400
+
+    saved_items = []
+    skipped = []
+    video_exts = {'mp4', 'mov', 'webm'}
+    for f in uploaded_files[:10]:  # up to 10 files per batch
+        if not f or not f.filename:
+            continue
+        if not allowed_file(f.filename):
+            skipped.append(f.filename)
+            continue
+        ext = f.filename.rsplit('.', 1)[1].lower()
+        media_type = 'video' if ext in video_exts else 'image'
+        safe_name = f"chat_{uid}_{secrets.token_hex(6)}.{ext}"
+        save_path = os.path.join(app.config['UPLOAD_FOLDER'], safe_name)
+        f.save(save_path)
+        size_kb = round(os.path.getsize(save_path) / 1024, 1)
+        saved_items.append({
+            'original_name': sanitize(f.filename, 120),
+            'saved_name': safe_name,
+            'type': media_type,
+            'ext': ext,
+            'size_kb': size_kb,
+            'url': url_for('static', filename=f'uploads/{safe_name}') if not IS_VERCEL else '',
+        })
+
+    if not saved_items:
+        return jsonify({'error': 'Unsupported file type. Allowed: PNG, JPG, WEBP, GIF, MP4, MOV, WEBM.'}), 400
+
+    lang_rule = (
+        "Respond 100% in Roman Urdu (Urdu written in English script)."
+        if language == 'ur'
+        else "Respond 100% in clear, professional English."
+    )
+    media_summary = "\n".join(
+        f"- {idx+1}. [{item['type'].upper()}] {item['original_name']} ({item['size_kb']} KB, .{item['ext']})"
+        for idx, item in enumerate(saved_items)
+    )
+    prompt = (
+        f"Business: {business.business_name} | Products: {business.products_services or 'General'} | "
+        f"Target Audience: {business.target_audience or 'General'} | Goal: {business.marketing_goals or 'Sales & Views'}\n\n"
+        f"The user uploaded {len(saved_items)} campaign creative(s):\n{media_summary}\n\n"
+        f"{lang_rule}\n"
+        "For EVERY SINGLE uploaded photo and video above (list each one by number and filename), provide:\n"
+        "1. **View & Placement Suggestion**: Best Meta placement (Reels, Stories, or Feed) and how to maximize views.\n"
+        "2. **Creative Hook / Improvement**: Specific tip (3-second hook for videos, text overlay/CTA/lighting for photos) to boost clicks & views.\n"
+        "3. **Warning (if any)**: Any potential issue (e.g., aspect ratio, file format, or missing CTA).\n"
+        "Finally, give a brief overall recommendation on which creative to test first."
+    )
+    ai_res = call_groq_messages(
+        [
+            {'role': 'system', 'content': f"You are AdMindAI Meta Ads Creative & View Optimization Expert. {lang_rule}"},
+            {'role': 'user', 'content': prompt},
+        ],
+        temperature=0.7,
+        max_tokens=1300,
+    )
+    if ai_res['success']:
+        analysis = ai_res['content']
+    else:
+        # Structured fallback so user always gets per-media view suggestions
+        lines = []
+        for idx, item in enumerate(saved_items, 1):
+            if language == 'ur':
+                tip = (
+                    "Reels aur Stories (9:16 vertical) par chalayein, pehle 3 seconds mein strong hook aur offer dikhayein."
+                    if item['type'] == 'video'
+                    else "Instagram/Facebook Feed par clear headline aur 'Shop Now / Learn More' CTA ke sath chalayein."
+                )
+                lines.append(f"**{idx}. {item['original_name']} ({item['type'].upper()})**\n- View Suggestion: {tip}")
+            else:
+                tip = (
+                    "Run on Reels & Stories (9:16 vertical) with a strong 3-second hook and captions for maximum views."
+                    if item['type'] == 'video'
+                    else "Run on Facebook & Instagram Feed with bold value text and a clear CTA button."
+                )
+                lines.append(f"**{idx}. {item['original_name']} ({item['type'].upper()})**\n- View Suggestion: {tip}")
+        analysis = "\n\n".join(lines)
+
+    log_activity(uid, 'ai_media_analysis', f'Analyzed {len(saved_items)} uploaded creative(s)')
+    return jsonify({
+        'success': True,
+        'files': saved_items,
+        'skipped': skipped,
+        'analysis': analysis,
+    })
 
 
 # ─── Payments ─────────────────────────────────────────────────────────────────

@@ -9,15 +9,19 @@
                 <span class="chat-online-dot"></span>
             </div>
             <div>
-                <div class="chat-ai-name">AdMindAI Assistant</div>
+                <div class="chat-ai-name">AdMindAI Campaign Assistant</div>
                 <div class="chat-ai-status">
-                    <span class="chat-status-dot"></span> Online — Groq LLM Powered
+                    <span class="chat-status-dot"></span> Campaigns &amp; Creative Views Only
                 </div>
             </div>
         </div>
         <div class="chat-topbar-right">
             {% if business %}
-            <div class="chat-context-badge">
+            <div class="chat-lang-switch" id="langSwitchGroup" title="Chat Language">
+                <button type="button" class="chat-lang-pill" id="pillEn" onclick="selectLanguage('en', true)">EN</button>
+                <button type="button" class="chat-lang-pill" id="pillUr" onclick="selectLanguage('ur', true)">Urdu</button>
+            </div>
+            <div class="chat-context-badge d-none d-sm-inline-flex align-items-center">
                 <i class="bi bi-building me-1"></i> {{ business.business_name }}
             </div>
             {% endif %}
@@ -29,27 +33,33 @@
 
     <!-- Chat Messages -->
     <div class="chat-messages" id="chatMessages">
-        <!-- Welcome message shown on first load -->
+        {% if not business %}
+        <!-- Business Profile Required First -->
+        <div class="chat-biz-gate">
+            <div class="chat-biz-gate-icon"><i class="bi bi-building-add"></i></div>
+            <h5>Sab se pehle Business Profile banayein</h5>
+            <p class="text-muted small mb-3">
+                Create your <strong>Business Profile</strong> first so AI can talk about your ad campaigns, analyze your photos/videos, and suggest views &amp; strategies.
+            </p>
+            <a href="{{ url_for('dashboard_business') }}" class="chat-action-btn">
+                <i class="bi bi-plus-circle me-2"></i>Create Business Profile First
+            </a>
+        </div>
+        {% else %}
+        <!-- Welcome message: Ask English or Urdu first -->
         <div class="chat-msg chat-msg-ai" id="welcomeMsg">
             <div class="chat-avatar chat-avatar-ai"><i class="bi bi-robot"></i></div>
             <div class="chat-bubble chat-bubble-ai">
-                <p>Assalam o Alaikum! 👋 Main aapka <strong>AI Ads Assistant</strong> hoon.</p>
-                <p>Main aapke business ke liye effective <strong>Meta Ads campaigns</strong> create karne mein help karunga. Aap mujhe Roman Urdu ya English mein baat kar sakte hain — main dono samajhta hoon aur dono mein jawab de sakta hoon.</p>
-                {% if business %}
-                <p>Maine aapki business profile dekhi hai: <strong>{{ business.business_name }}</strong>. Chaliye, main aapke liye kya kar sakta hoon?</p>
-                {% else %}
-                <p>Chaliye, sab se pehle aap apne <strong>business ke baare mein</strong> batayein — kya sell karte hain aap?</p>
-                {% endif %}
-                <div class="chat-quick-replies">
-                    <button class="chat-quick-btn" onclick="sendQuick('Campaign strategy banana chahta hoon')">📋 Strategy Banana Hai</button>
-                    <button class="chat-quick-btn" onclick="sendQuick('Ad copy likhwana chahta hoon')">✍️ Ad Copy Chahiye</button>
-                    <button class="chat-quick-btn" onclick="sendQuick('Keywords generate karo')">🔍 Keywords Generate Karo</button>
-                    <button class="chat-quick-btn" onclick="sendQuick('Meta Ads kya hoti hain?')">❓ Meta Ads Explain Karo</button>
+                <p>Assalam o Alaikum! 👋 Main aapka <strong>AdMindAI Campaign Assistant</strong> hoon.</p>
+                <p>Yahan sirf aapki <strong>ad campaigns, strategy, aur uploaded photos/videos ke views &amp; suggestions</strong> par baat hogi.</p>
+                <p><strong>Shuru karne se pehle apni language select karein / Please choose your language first:</strong></p>
+                <div class="chat-quick-replies" id="langSelectButtons">
+                    <button type="button" class="chat-quick-btn chat-lang-btn" onclick="selectLanguage('en')">🇬🇧 English</button>
+                    <button type="button" class="chat-quick-btn chat-lang-btn" onclick="selectLanguage('ur')">🇵🇰 Urdu (Roman Urdu)</button>
                 </div>
             </div>
         </div>
-
-        <!-- Dynamic messages injected here -->
+        {% endif %}
     </div>
 
     <!-- Typing indicator -->
@@ -62,21 +72,27 @@
 
     <!-- Input Area -->
     <div class="chat-input-area">
+        <!-- Media Preview Strip -->
+        <div class="chat-media-preview" id="mediaPreviewStrip" style="display:none;"></div>
+
         <div class="chat-input-row">
-            {% if business %}
-            <button class="chat-attach-btn" title="Business Context Active" disabled>
-                <i class="bi bi-building-check" style="color:#10B981;"></i>
+            <input type="file" id="mediaUploadInput" accept="image/*,video/*" multiple hidden onchange="handleMediaSelect(this)">
+            <button type="button" class="chat-attach-btn" id="mediaAttachBtn"
+                    onclick="document.getElementById('mediaUploadInput').click()"
+                    title="Upload Photos or Videos for AI View Suggestions"
+                    {% if not business %}disabled{% endif %}>
+                <i class="bi bi-images"></i>
             </button>
-            {% endif %}
-            <textarea class="chat-input" id="chatInput" placeholder="Apna sawal ya request likhein… (Roman Urdu or English)"
-                      rows="1" maxlength="1500"></textarea>
-            <button class="chat-send-btn" id="chatSendBtn" onclick="sendMessage()">
+            <textarea class="chat-input" id="chatInput"
+                      placeholder="{% if business %}Pehle English ya Urdu select karein, ya apni campaign ke baare mein likhein…{% else %}Please create your Business Profile first…{% endif %}"
+                      rows="1" maxlength="1500" {% if not business %}disabled{% endif %}></textarea>
+            <button type="button" class="chat-send-btn" id="chatSendBtn" onclick="handleSendOrUpload()" {% if not business %}disabled{% endif %}>
                 <i class="bi bi-send-fill"></i>
             </button>
         </div>
         <div class="chat-input-footer">
-            <span><i class="bi bi-shield-check me-1" style="color:#10B981;"></i>AI responses are generated by Groq LLM</span>
-            <span>Press <kbd>Enter</kbd> to send, <kbd>Shift+Enter</kbd> for new line</span>
+            <span><i class="bi bi-film me-1 text-purple"></i>Photos &amp; Videos upload karein — AI har media ke views &amp; suggestions dega</span>
+            <span><kbd>Enter</kbd> to send</span>
         </div>
     </div>
 </div>
@@ -85,48 +101,91 @@
 {% block scripts %}
 <script>
 const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]')?.content || '';
+const businessContext = {{ business_json | tojson if business_json else 'null' }};
+const userInitial = {{ (current_user.full_name[0]|upper if current_user and current_user.full_name else 'U') | tojson }};
 let conversationHistory = [];
-const businessContext = {{ business | tojson if business else 'null' }};
+let selectedLanguage = ''; // 'en' or 'ur'
+let selectedMediaFiles = [];
 
-// Auto-resize textarea
 const chatInput = document.getElementById('chatInput');
 chatInput?.addEventListener('input', function() {
     this.style.height = 'auto';
-    this.style.height = Math.min(this.scrollHeight, 160) + 'px';
+    this.style.height = Math.min(this.scrollHeight, 140) + 'px';
 });
 
-// Enter key
 chatInput?.addEventListener('keydown', function(e) {
     if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
-        sendMessage();
+        handleSendOrUpload();
     }
 });
+
+function selectLanguage(lang, fromTopbar = false) {
+    selectedLanguage = lang;
+    document.getElementById('pillEn')?.classList.toggle('active', lang === 'en');
+    document.getElementById('pillUr')?.classList.toggle('active', lang === 'ur');
+
+    if (chatInput) {
+        chatInput.placeholder = lang === 'ur'
+            ? 'Apni campaign ke baare mein poochein ya photo/video upload karein…'
+            : 'Ask about your ad campaign or upload photos/videos for view suggestions…';
+    }
+
+    if (!fromTopbar) {
+        const langButtons = document.getElementById('langSelectButtons');
+        if (langButtons) langButtons.style.display = 'none';
+    }
+
+    const bizName = businessContext ? businessContext.business_name : 'your business';
+    if (lang === 'en') {
+        const replyHtml = `
+            <p>Great! I will talk to you in <strong>English</strong> about <strong>${escapeHtml(bizName)}</strong> campaigns.</p>
+            <p>You can ask me about campaign strategy, ad copy, targeting, or upload your <strong>photos &amp; videos</strong> using the <i class="bi bi-images"></i> button to get AI view suggestions for each creative.</p>
+            <div class="chat-quick-replies">
+                <button type="button" class="chat-quick-btn" onclick="sendQuick('Create a Meta Ads campaign strategy for my business')">📋 Campaign Strategy</button>
+                <button type="button" class="chat-quick-btn" onclick="sendQuick('Write high-converting ad copy for my campaign')">✍️ Ad Copy</button>
+                <button type="button" class="chat-quick-btn" onclick="sendQuick('How can I get more views and clicks on my ads?')">👁️ Boost Views &amp; Clicks</button>
+            </div>`;
+        appendMessage('ai', replyHtml, true);
+    } else {
+        const replyHtml = `
+            <p>Zabardast! Main aap se <strong>Roman Urdu</strong> mein <strong>${escapeHtml(bizName)}</strong> ki campaigns par baat karunga.</p>
+            <p>Aap campaign strategy, ad copy, ya targeting pooch sakte hain — ya <i class="bi bi-images"></i> button se apni <strong>photos aur videos upload</strong> karein, main har ek ke <strong>views aur suggestions</strong> bataunga.</p>
+            <div class="chat-quick-replies">
+                <button type="button" class="chat-quick-btn" onclick="sendQuick('Mere business ke liye Meta Ads campaign strategy banao')">📋 Campaign Strategy</button>
+                <button type="button" class="chat-quick-btn" onclick="sendQuick('Meri campaign ke liye ad copy likho')">✍️ Ad Copy Likho</button>
+                <button type="button" class="chat-quick-btn" onclick="sendQuick('Ads par zyada views aur clicks kaise layein?')">👁️ Views &amp; Clicks Badhao</button>
+            </div>`;
+        appendMessage('ai', replyHtml, true);
+    }
+}
+
+function escapeHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+}
+
+function formatAiMarkdown(text) {
+    return escapeHtml(text)
+        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+        .replace(/\*(.*?)\*/g, '<em>$1</em>')
+        .replace(/\n/g, '<br>');
+}
 
 function appendMessage(role, content, isHtml = false) {
     const container = document.getElementById('chatMessages');
     const div = document.createElement('div');
     div.className = `chat-msg chat-msg-${role}`;
-    
+
     const avatar = document.createElement('div');
     avatar.className = `chat-avatar chat-avatar-${role}`;
-    avatar.innerHTML = role === 'ai' ? '<i class="bi bi-robot"></i>' : 
-        `<div class="chat-user-initial">${({{ current_user.full_name | tojson if current_user else '"U"' }})[0].toUpperCase()}</div>`;
-    
+    avatar.innerHTML = role === 'ai'
+        ? '<i class="bi bi-robot"></i>'
+        : `<div class="chat-user-initial">${escapeHtml(userInitial)}</div>`;
+
     const bubble = document.createElement('div');
     bubble.className = `chat-bubble chat-bubble-${role}`;
-    
-    if (isHtml) {
-        bubble.innerHTML = content;
-    } else {
-        // Convert markdown-like formatting
-        const formatted = content
-            .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-            .replace(/\*(.*?)\*/g, '<em>$1</em>')
-            .replace(/\n/g, '<br>');
-        bubble.innerHTML = formatted;
-    }
-    
+    bubble.innerHTML = isHtml ? content : formatAiMarkdown(content);
+
     if (role === 'user') {
         div.appendChild(bubble);
         div.appendChild(avatar);
@@ -134,29 +193,136 @@ function appendMessage(role, content, isHtml = false) {
         div.appendChild(avatar);
         div.appendChild(bubble);
     }
-    
+
     container.appendChild(div);
     container.scrollTop = container.scrollHeight;
     return div;
 }
 
-async function sendMessage() {
-    const input = document.getElementById('chatInput');
-    const msg = input.value.trim();
-    if (!msg) return;
-    
+function handleMediaSelect(input) {
+    const files = Array.from(input.files || []);
+    if (!files.length) return;
+    files.forEach(f => {
+        if (selectedMediaFiles.length < 10) {
+            selectedMediaFiles.push(f);
+        }
+    });
     input.value = '';
-    input.style.height = 'auto';
-    
-    // Add user message
+    renderMediaPreview();
+}
+
+function removeSelectedMedia(idx) {
+    selectedMediaFiles.splice(idx, 1);
+    renderMediaPreview();
+}
+
+function renderMediaPreview() {
+    const strip = document.getElementById('mediaPreviewStrip');
+    if (!strip) return;
+    if (!selectedMediaFiles.length) {
+        strip.style.display = 'none';
+        strip.innerHTML = '';
+        return;
+    }
+    strip.style.display = 'flex';
+    strip.innerHTML = selectedMediaFiles.map((f, idx) => {
+        const isVideo = f.type.startsWith('video/') || /\.(mp4|mov|webm)$/i.test(f.name);
+        const thumb = isVideo
+            ? `<div class="chat-media-thumb-vid"><i class="bi bi-camera-video-fill"></i></div>`
+            : `<img src="${URL.createObjectURL(f)}" class="chat-media-thumb-img" alt="">`;
+        return `
+            <div class="chat-media-chip">
+                ${thumb}
+                <div class="chat-media-meta">
+                    <span class="chat-media-name">${escapeHtml(f.name)}</span>
+                    <span class="chat-media-type">${isVideo ? 'Video' : 'Photo'} • ${(f.size / 1024).toFixed(0)} KB</span>
+                </div>
+                <button type="button" class="chat-media-remove" onclick="removeSelectedMedia(${idx})">&times;</button>
+            </div>`;
+    }).join('') + `
+        <button type="button" class="chat-analyze-btn" onclick="uploadAndAnalyzeMedia()">
+            <i class="bi bi-stars me-1"></i>Get View Suggestions (${selectedMediaFiles.length})
+        </button>`;
+}
+
+async function handleSendOrUpload() {
+    if (selectedMediaFiles.length > 0) {
+        await uploadAndAnalyzeMedia();
+    } else {
+        await sendMessage();
+    }
+}
+
+async function uploadAndAnalyzeMedia() {
+    if (!selectedMediaFiles.length) return;
+    if (!selectedLanguage) selectedLanguage = 'ur';
+
+    const filesToSend = [...selectedMediaFiles];
+    selectedMediaFiles = [];
+    renderMediaPreview();
+
+    const userNote = chatInput ? chatInput.value.trim() : '';
+    if (chatInput) { chatInput.value = ''; chatInput.style.height = 'auto'; }
+
+    const mediaListHtml = filesToSend.map(f => {
+        const isVideo = f.type.startsWith('video/') || /\.(mp4|mov|webm)$/i.test(f.name);
+        return `<span class="badge bg-light text-dark me-1 mb-1">${isVideo ? '🎬' : '🖼️'} ${escapeHtml(f.name)}</span>`;
+    }).join('');
+    appendMessage('user', `<div>Uploaded ${filesToSend.length} creative(s):</div><div class="mt-1">${mediaListHtml}</div>${userNote ? `<div class="mt-1">${escapeHtml(userNote)}</div>` : ''}`, true);
+
+    const formData = new FormData();
+    filesToSend.forEach(f => formData.append('files', f));
+    formData.append('language', selectedLanguage);
+    formData.append('csrf_token', CSRF_TOKEN);
+
+    document.getElementById('chatTyping').style.display = 'flex';
+    document.getElementById('chatSendBtn').disabled = true;
+
+    try {
+        const res = await fetch('/api/ai/analyze-media', {
+            method: 'POST',
+            headers: { 'X-CSRFToken': CSRF_TOKEN },
+            body: formData
+        });
+        const data = await res.json();
+        document.getElementById('chatTyping').style.display = 'none';
+        document.getElementById('chatSendBtn').disabled = false;
+
+        if (data.success) {
+            appendMessage('ai', data.analysis);
+            conversationHistory.push({ role: 'assistant', content: data.analysis });
+        } else {
+            appendMessage('ai', '⚠️ ' + (data.error || 'Could not analyze uploaded media.'));
+        }
+    } catch (err) {
+        document.getElementById('chatTyping').style.display = 'none';
+        document.getElementById('chatSendBtn').disabled = false;
+        appendMessage('ai', '⚠️ Network error while uploading media.');
+    }
+}
+
+async function sendMessage() {
+    if (!chatInput) return;
+    const msg = chatInput.value.trim();
+    if (!msg) return;
+
+    if (!selectedLanguage) {
+        // Auto-detect or default based on quick heuristic, and highlight pill
+        selectedLanguage = /\b(hai|hain|karo|banao|chahiye|mera|meri|kya|kaise|aur|nahi)\b/i.test(msg) ? 'ur' : 'en';
+        document.getElementById('pillEn')?.classList.toggle('active', selectedLanguage === 'en');
+        document.getElementById('pillUr')?.classList.toggle('active', selectedLanguage === 'ur');
+    }
+
+    chatInput.value = '';
+    chatInput.style.height = 'auto';
+
     appendMessage('user', msg);
     conversationHistory.push({ role: 'user', content: msg });
-    
-    // Show typing indicator
+
     document.getElementById('chatTyping').style.display = 'flex';
     document.getElementById('chatSendBtn').disabled = true;
     document.getElementById('chatMessages').scrollTop = document.getElementById('chatMessages').scrollHeight;
-    
+
     try {
         const res = await fetch('/api/ai/chat', {
             method: 'POST',
@@ -166,23 +332,19 @@ async function sendMessage() {
             },
             body: JSON.stringify({
                 message: msg,
-                history: conversationHistory.slice(-10),  // last 5 turns
+                language: selectedLanguage,
+                history: conversationHistory.slice(-10),
                 csrf_token: CSRF_TOKEN
             })
         });
-        
+
         const data = await res.json();
         document.getElementById('chatTyping').style.display = 'none';
         document.getElementById('chatSendBtn').disabled = false;
-        
+
         if (data.success) {
             appendMessage('ai', data.response);
             conversationHistory.push({ role: 'assistant', content: data.response });
-            
-            // Show action buttons if strategy suggested
-            if (data.action === 'strategy_ready') {
-                showStrategyAction();
-            }
         } else {
             appendMessage('ai', '⚠️ ' + (data.error || 'AI service temporarily unavailable. Please try again.'));
         }
@@ -194,163 +356,158 @@ async function sendMessage() {
 }
 
 function sendQuick(text) {
-    document.getElementById('chatInput').value = text;
+    if (!chatInput) return;
+    chatInput.value = text;
     sendMessage();
 }
 
-function showStrategyAction() {
-    const container = document.getElementById('chatMessages');
-    const div = document.createElement('div');
-    div.className = 'chat-action-row';
-    div.innerHTML = `
-        <a href="/dashboard/strategy" class="chat-action-btn">
-            <i class="bi bi-lightbulb-fill me-2"></i>View Full Strategy
-        </a>
-        <a href="/dashboard/campaigns" class="chat-action-btn-outline">
-            <i class="bi bi-megaphone-fill me-2"></i>Create Campaign
-        </a>
-    `;
-    container.appendChild(div);
-    container.scrollTop = container.scrollHeight;
-}
-
 function clearChat() {
-    if (!confirm('Clear this conversation? This cannot be undone.')) return;
+    if (!confirm('Clear this conversation?')) return;
     conversationHistory = [];
+    selectedLanguage = '';
+    document.getElementById('pillEn')?.classList.remove('active');
+    document.getElementById('pillUr')?.classList.remove('active');
+    const langButtons = document.getElementById('langSelectButtons');
+    if (langButtons) langButtons.style.display = 'flex';
     const container = document.getElementById('chatMessages');
-    // Remove all messages except welcome
-    const msgs = container.querySelectorAll('.chat-msg:not(#welcomeMsg), .chat-action-row');
-    msgs.forEach(m => m.remove());
+    container.querySelectorAll('.chat-msg:not(#welcomeMsg), .chat-action-row').forEach(m => m.remove());
 }
 </script>
 <style>
 .chat-container {
     display: flex; flex-direction: column; height: calc(100vh - 120px);
-    background: #fff; border-radius: 16px; border: 1px solid #E5E7EB;
-    overflow: hidden;
+    background: #fff; border-radius: 16px; border: 1px solid #E5E7EB; overflow: hidden;
 }
 .chat-topbar {
     display: flex; align-items: center; justify-content: space-between;
-    padding: 1rem 1.25rem; border-bottom: 1px solid #F3F4F6;
-    background: linear-gradient(90deg, rgba(108,71,255,0.03), rgba(168,85,247,0.02));
-    flex-shrink: 0;
+    padding: 0.9rem 1.25rem; border-bottom: 1px solid #F3F4F6;
+    background: linear-gradient(90deg, rgba(108,71,255,0.04), rgba(168,85,247,0.02));
+    flex-shrink: 0; gap: 0.5rem;
 }
-.chat-topbar-left { display: flex; align-items: center; gap: 0.75rem; }
+.chat-topbar-left { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
 .chat-ai-avatar {
-    width: 44px; height: 44px; border-radius: 50%;
+    width: 42px; height: 42px; border-radius: 50%; flex-shrink: 0;
     background: linear-gradient(135deg, #6C47FF, #A855F7);
     display: flex; align-items: center; justify-content: center;
-    color: #fff; font-size: 1.2rem; position: relative;
+    color: #fff; font-size: 1.15rem; position: relative;
 }
 .chat-online-dot {
-    position: absolute; bottom: 0; right: 0;
-    width: 12px; height: 12px; border-radius: 50%;
-    background: #10B981; border: 2px solid #fff;
+    position: absolute; bottom: 0; right: 0; width: 11px; height: 11px;
+    border-radius: 50%; background: #10B981; border: 2px solid #fff;
 }
 .chat-ai-name { font-weight: 700; font-size: 0.95rem; color: #0A0A14; }
-.chat-ai-status { font-size: 0.75rem; color: #10B981; display: flex; align-items: center; gap: 0.3rem; }
+.chat-ai-status { font-size: 0.74rem; color: #10B981; display: flex; align-items: center; gap: 0.3rem; }
 .chat-status-dot { width: 7px; height: 7px; border-radius: 50%; background: #10B981; animation: chatPulse 2s infinite; }
 @keyframes chatPulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
-.chat-topbar-right { display: flex; align-items: center; gap: 0.5rem; }
+.chat-topbar-right { display: flex; align-items: center; gap: 0.5rem; flex-shrink: 0; }
+.chat-lang-switch { display: flex; background: #F3F4F6; border-radius: 999px; padding: 2px; gap: 2px; }
+.chat-lang-pill {
+    border: none; background: transparent; color: #4B5563; font-size: 0.72rem; font-weight: 600;
+    padding: 0.22rem 0.6rem; border-radius: 999px; cursor: pointer; transition: all 0.15s;
+}
+.chat-lang-pill.active { background: #6C47FF; color: #fff; }
 .chat-context-badge {
     background: rgba(16,185,129,0.1); color: #065F46; border: 1px solid rgba(16,185,129,0.2);
-    font-size: 0.75rem; font-weight: 600; padding: 0.25rem 0.65rem; border-radius: 999px;
+    font-size: 0.74rem; font-weight: 600; padding: 0.25rem 0.65rem; border-radius: 999px;
 }
 .chat-clear-btn {
     background: #F3F4F6; border: none; border-radius: 8px; color: #9CA3AF;
-    width: 34px; height: 34px; display: flex; align-items: center; justify-content: center;
-    cursor: pointer; transition: all 0.2s;
+    width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; cursor: pointer;
 }
 .chat-clear-btn:hover { background: #FEF2F2; color: #EF4444; }
 .chat-messages {
-    flex: 1; overflow-y: auto; padding: 1.5rem;
-    display: flex; flex-direction: column; gap: 1.25rem;
-    background: #FAFBFF;
+    flex: 1; overflow-y: auto; padding: 1.25rem;
+    display: flex; flex-direction: column; gap: 1.1rem; background: #FAFBFF;
+}
+.chat-biz-gate {
+    margin: auto; max-width: 440px; text-align: center; background: #fff;
+    border: 1.5px dashed #C4B5FD; border-radius: 16px; padding: 2rem 1.5rem;
+}
+.chat-biz-gate-icon {
+    width: 56px; height: 56px; border-radius: 14px; margin: 0 auto 1rem;
+    background: rgba(108,71,255,0.1); color: #6C47FF; font-size: 1.5rem;
+    display: flex; align-items: center; justify-content: center;
 }
 .chat-msg { display: flex; align-items: flex-start; gap: 0.75rem; max-width: 85%; }
 .chat-msg-user { flex-direction: row-reverse; align-self: flex-end; }
-.chat-avatar { width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 1rem; }
+.chat-avatar { width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 0.95rem; }
 .chat-avatar-ai { background: linear-gradient(135deg, #6C47FF, #A855F7); color: #fff; }
 .chat-avatar-user { background: #0A0A14; color: #fff; font-size: 0.85rem; }
 .chat-user-initial { font-weight: 700; font-size: 0.85rem; }
-.chat-bubble { padding: 0.9rem 1.1rem; border-radius: 16px; font-size: 0.875rem; line-height: 1.65; max-width: 100%; word-break: break-word; }
-.chat-bubble-ai { background: #fff; border: 1px solid #E5E7EB; border-radius: 4px 16px 16px 16px; color: #374151; box-shadow: 0 1px 4px rgba(0,0,0,0.05); }
+.chat-bubble { padding: 0.85rem 1.05rem; border-radius: 16px; font-size: 0.875rem; line-height: 1.6; max-width: 100%; word-break: break-word; }
+.chat-bubble-ai { background: #fff; border: 1px solid #E5E7EB; border-radius: 4px 16px 16px 16px; color: #374151; box-shadow: 0 1px 4px rgba(0,0,0,0.04); }
 .chat-bubble-user { background: linear-gradient(135deg, #6C47FF, #A855F7); color: #fff; border-radius: 16px 4px 16px 16px; }
 .chat-bubble p { margin: 0 0 0.5rem; }
 .chat-bubble p:last-child { margin: 0; }
-.chat-quick-replies { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.75rem; }
+.chat-quick-replies { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.75rem; }
 .chat-quick-btn {
     background: #F3F4F6; color: #374151; border: 1px solid #E5E7EB;
-    padding: 0.4rem 0.8rem; border-radius: 999px; font-size: 0.78rem; font-weight: 500;
+    padding: 0.42rem 0.85rem; border-radius: 999px; font-size: 0.8rem; font-weight: 600;
     cursor: pointer; transition: all 0.2s;
 }
-.chat-quick-btn:hover { background: #6C47FF; color: #fff; border-color: #6C47FF; }
-.chat-typing-row { display: flex; align-items: center; gap: 0.75rem; padding: 0 1.5rem 0.5rem; }
+.chat-quick-btn:hover, .chat-lang-btn { border-color: #6C47FF; color: #6C47FF; background: rgba(108,71,255,0.06); }
+.chat-lang-btn:hover { background: #6C47FF; color: #fff; }
+.chat-typing-row { display: flex; align-items: center; gap: 0.75rem; padding: 0 1.25rem 0.5rem; }
 .chat-typing-bubble {
     background: #fff; border: 1px solid #E5E7EB; border-radius: 4px 16px 16px 16px;
-    padding: 0.75rem 1rem; display: flex; gap: 4px; align-items: center;
-    box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+    padding: 0.7rem 1rem; display: flex; gap: 4px; align-items: center;
 }
-.chat-typing-bubble span {
-    width: 8px; height: 8px; border-radius: 50%; background: #9CA3AF;
-    animation: typingBounce 1.2s infinite;
-}
+.chat-typing-bubble span { width: 7px; height: 7px; border-radius: 50%; background: #9CA3AF; animation: typingBounce 1.2s infinite; }
 .chat-typing-bubble span:nth-child(2) { animation-delay: 0.2s; }
 .chat-typing-bubble span:nth-child(3) { animation-delay: 0.4s; }
-@keyframes typingBounce { 0%,60%,100%{transform:translateY(0)} 30%{transform:translateY(-6px)} }
-.chat-input-area {
-    flex-shrink: 0; border-top: 1px solid #F3F4F6;
-    padding: 0.9rem 1.25rem 0.75rem; background: #fff;
+@keyframes typingBounce { 0%,60%,100%{transform:translateY(0)} 30%{transform:translateY(-5px)} }
+.chat-input-area { flex-shrink: 0; border-top: 1px solid #F3F4F6; padding: 0.8rem 1.1rem 0.7rem; background: #fff; }
+.chat-media-preview {
+    display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;
+    padding-bottom: 0.65rem; margin-bottom: 0.5rem; border-bottom: 1px solid #F3F4F6;
+}
+.chat-media-chip {
+    display: flex; align-items: center; gap: 0.45rem; background: #F8F9FF;
+    border: 1px solid #E5E7EB; border-radius: 10px; padding: 0.3rem 0.5rem; max-width: 210px;
+}
+.chat-media-thumb-img { width: 32px; height: 32px; object-fit: cover; border-radius: 6px; flex-shrink: 0; }
+.chat-media-thumb-vid {
+    width: 32px; height: 32px; border-radius: 6px; background: #EDE9FE; color: #6C47FF;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.chat-media-meta { display: flex; flex-direction: column; min-width: 0; }
+.chat-media-name { font-size: 0.73rem; font-weight: 600; color: #111827; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chat-media-type { font-size: 0.65rem; color: #6B7280; }
+.chat-media-remove { border: none; background: transparent; color: #9CA3AF; font-size: 1rem; line-height: 1; cursor: pointer; padding: 0 0.2rem; }
+.chat-media-remove:hover { color: #EF4444; }
+.chat-analyze-btn {
+    background: linear-gradient(135deg, #6C47FF, #A855F7); color: #fff; border: none;
+    border-radius: 10px; padding: 0.42rem 0.85rem; font-size: 0.78rem; font-weight: 600; cursor: pointer;
 }
 .chat-input-row { display: flex; gap: 0.5rem; align-items: flex-end; }
 .chat-attach-btn {
-    background: #F3F4F6; border: none; border-radius: 10px;
+    background: #F3F4F6; border: 1px solid #E5E7EB; border-radius: 10px; color: #6C47FF;
     width: 42px; height: 42px; display: flex; align-items: center; justify-content: center;
-    cursor: pointer; flex-shrink: 0;
+    cursor: pointer; flex-shrink: 0; font-size: 1.1rem; transition: all 0.2s;
 }
+.chat-attach-btn:hover:not(:disabled) { background: #EDE9FE; border-color: #6C47FF; }
+.chat-attach-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .chat-input {
-    flex: 1; padding: 0.75rem 1rem;
-    background: #F8F9FF; border: 1.5px solid #E5E7EB;
-    border-radius: 12px; font-size: 0.875rem; resize: none;
-    font-family: 'Inter', sans-serif; line-height: 1.5;
-    transition: border-color 0.2s; color: #0A0A14;
+    flex: 1; padding: 0.7rem 0.95rem; background: #F8F9FF; border: 1.5px solid #E5E7EB;
+    border-radius: 12px; font-size: 0.875rem; resize: none; font-family: 'Inter', sans-serif;
+    line-height: 1.45; color: #0A0A14;
 }
 .chat-input:focus { outline: none; border-color: #6C47FF; background: #fff; }
-.chat-input::placeholder { color: #9CA3AF; }
 .chat-send-btn {
-    width: 44px; height: 44px; flex-shrink: 0;
-    background: linear-gradient(135deg, #6C47FF, #A855F7); color: #fff; border: none;
-    border-radius: 12px; display: flex; align-items: center; justify-content: center;
-    cursor: pointer; font-size: 1rem; transition: all 0.2s;
+    width: 44px; height: 44px; flex-shrink: 0; border-radius: 12px; border: none;
+    background: linear-gradient(135deg, #6C47FF, #A855F7); color: #fff;
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
 }
-.chat-send-btn:hover { opacity: 0.9; transform: scale(1.05); }
-.chat-send-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
-.chat-input-footer {
-    display: flex; justify-content: space-between; align-items: center;
-    margin-top: 0.4rem; font-size: 0.72rem; color: #9CA3AF;
-}
-.chat-input-footer kbd {
-    background: #F3F4F6; border: 1px solid #E5E7EB; border-radius: 4px;
-    padding: 0.1rem 0.3rem; font-size: 0.65rem;
-}
-.chat-action-row { display: flex; gap: 0.5rem; padding: 0 0.5rem; flex-wrap: wrap; }
+.chat-send-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.chat-input-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 0.4rem; font-size: 0.72rem; color: #9CA3AF; }
 .chat-action-btn {
     background: linear-gradient(135deg, #6C47FF, #A855F7); color: #fff; border: none;
-    padding: 0.6rem 1.1rem; border-radius: 10px; font-size: 0.82rem; font-weight: 600;
-    cursor: pointer; text-decoration: none; display: inline-flex; align-items: center;
-    transition: all 0.2s;
+    padding: 0.65rem 1.2rem; border-radius: 10px; font-size: 0.85rem; font-weight: 600;
+    text-decoration: none; display: inline-flex; align-items: center;
 }
-.chat-action-btn:hover { opacity: 0.9; color: #fff; }
-.chat-action-btn-outline {
-    background: transparent; color: #6C47FF; border: 1.5px solid #6C47FF;
-    padding: 0.6rem 1.1rem; border-radius: 10px; font-size: 0.82rem; font-weight: 600;
-    cursor: pointer; text-decoration: none; display: inline-flex; align-items: center;
-    transition: all 0.2s;
-}
-.chat-action-btn-outline:hover { background: #6C47FF; color: #fff; }
 @media (max-width: 767.98px) {
-    .chat-container { height: calc(100vh - 100px); border-radius: 0; border: none; }
-    .chat-msg { max-width: 95%; }
+    .chat-container { height: calc(100vh - 96px); border-radius: 0; border: none; }
+    .chat-msg { max-width: 96%; }
     .chat-input-footer { display: none; }
 }
 </style>

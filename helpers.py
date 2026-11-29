@@ -23,7 +23,7 @@ INSTAGRAM_URL      = 'https://www.instagram.com/adpilotaiofficial/'
 
 mail = Mail()
 
-ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif', 'webp', 'mp4', 'mov'}
+ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif', 'webp', 'mp4', 'mov', 'webm'}
 MAX_FILE_MB = 15
 
 
