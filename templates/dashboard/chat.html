@@ -268,6 +268,7 @@ async function uploadAndAnalyzeMedia() {
     if (!selectedLanguage) selectedLanguage = 'ur';
 
     const filesToSend = [...selectedMediaFiles];
+    const localPreviewUrls = filesToSend.map(f => URL.createObjectURL(f));
     selectedMediaFiles = [];
     renderMediaPreview();
 
@@ -298,7 +299,61 @@ async function uploadAndAnalyzeMedia() {
         document.getElementById('chatTyping').style.display = 'none';
         document.getElementById('chatSendBtn').disabled = false;
 
-        if (data.success) {
+        if (data.success && Array.isArray(data.files)) {
+            const bizName = businessContext ? businessContext.business_name : 'Your Business';
+            const cardsHtml = data.files.map((item, idx) => {
+                const mediaSrc = item.url || localPreviewUrls[idx] || '';
+                const isVid = item.type === 'video';
+                const mediaHtml = mediaSrc
+                    ? (isVid
+                        ? `<video src="${mediaSrc}" controls playsinline class="chat-ad-media"></video>`
+                        : `<img src="${mediaSrc}" alt="${escapeHtml(item.original_name)}" class="chat-ad-media">`)
+                    : '';
+                const kwHtml = (item.keywords || []).map(k => `<span class="chat-kw-pill"># ${escapeHtml(k)}</span>`).join('');
+                const warnHtml = item.warning
+                    ? `<div class="chat-ad-warn"><i class="bi bi-exclamation-triangle-fill me-1"></i><strong>Warning:</strong> ${escapeHtml(item.warning)}</div>`
+                    : '';
+
+                return `
+                <div class="chat-ad-card">
+                    <div class="chat-ad-card-top">
+                        <div>
+                            <div class="chat-ad-biz">${escapeHtml(bizName)} <span class="chat-ad-sponsored">• Sponsored Ad Preview</span></div>
+                            <div class="chat-ad-file">${isVid ? '🎬' : '🖼️'} ${escapeHtml(item.original_name)} (${item.size_kb} KB)</div>
+                        </div>
+                        <span class="chat-ad-placement">${escapeHtml(item.placement || 'Reels / Feed')}</span>
+                    </div>
+                    <div class="chat-ad-primary">${escapeHtml(item.primary_text || '')}</div>
+                    ${mediaHtml ? `<div class="chat-ad-media-wrap">${mediaHtml}</div>` : ''}
+                    <div class="chat-ad-footer-bar">
+                        <div class="min-w-0">
+                            <div class="chat-ad-headline">${escapeHtml(item.headline || '')}</div>
+                            <div class="chat-ad-desc">${escapeHtml(item.description || '')}</div>
+                        </div>
+                        <span class="chat-ad-cta">${escapeHtml(item.cta || 'Shop Now')}</span>
+                    </div>
+                    <div class="chat-ad-meta-section">
+                        <div class="chat-ad-meta-title"><i class="bi bi-tags-fill me-1 text-purple"></i>Target Keywords &amp; Interests</div>
+                        <div class="chat-kw-list">${kwHtml}</div>
+                    </div>
+                    <div class="chat-ad-meta-section">
+                        <div class="chat-ad-meta-title"><i class="bi bi-eye-fill me-1 text-primary"></i>Ad Views &amp; Suggestion <span class="chat-est-views">${escapeHtml(item.est_views || '')}</span></div>
+                        <div class="chat-ad-suggestion-text">${escapeHtml(item.view_suggestion || '')}</div>
+                    </div>
+                    ${warnHtml}
+                </div>`;
+            }).join('');
+
+            const overallHtml = data.overall_recommendation
+                ? `<div class="chat-overall-rec"><i class="bi bi-stars me-1 text-purple"></i><strong>Overall Recommendation:</strong> ${escapeHtml(data.overall_recommendation)}</div>`
+                : '';
+
+            appendMessage('ai', `<div class="chat-ad-results">${cardsHtml}${overallHtml}</div>`, true);
+            conversationHistory.push({
+                role: 'assistant',
+                content: `Analyzed ${data.files.length} creative(s). ${data.overall_recommendation || ''}`
+            });
+        } else if (data.success && data.analysis) {
             appendMessage('ai', data.analysis);
             conversationHistory.push({ role: 'assistant', content: data.analysis });
         } else {
@@ -571,6 +626,65 @@ function clearChat() {
     background: linear-gradient(135deg, #6C47FF, #A855F7); color: #fff; border: none;
     padding: 0.65rem 1.2rem; border-radius: 10px; font-size: 0.85rem; font-weight: 600;
     text-decoration: none; display: inline-flex; align-items: center;
+}
+.chat-ad-results { display: flex; flex-direction: column; gap: 0.9rem; }
+.chat-ad-card {
+    background: #F8F9FF; border: 1px solid #E5E7EB; border-radius: 14px;
+    padding: 0.9rem; overflow: hidden;
+}
+.chat-ad-card-top {
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem;
+    margin-bottom: 0.55rem; flex-wrap: wrap;
+}
+.chat-ad-biz { font-weight: 700; font-size: 0.85rem; color: #0A0A14; }
+.chat-ad-sponsored { font-weight: 500; font-size: 0.72rem; color: #6B7280; }
+.chat-ad-file { font-size: 0.72rem; color: #6B7280; margin-top: 2px; }
+.chat-ad-placement {
+    background: #EDE9FE; color: #5B21B6; font-size: 0.7rem; font-weight: 700;
+    padding: 0.22rem 0.6rem; border-radius: 999px;
+}
+.chat-ad-primary { font-size: 0.82rem; color: #1F2937; margin-bottom: 0.6rem; line-height: 1.5; }
+.chat-ad-media-wrap {
+    border-radius: 10px; overflow: hidden; background: #111827; margin-bottom: 0.6rem;
+    max-height: 280px; display: flex; align-items: center; justify-content: center;
+}
+.chat-ad-media { width: 100%; max-height: 280px; object-fit: contain; display: block; }
+.chat-ad-footer-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
+    background: #fff; border: 1px solid #E5E7EB; border-radius: 10px;
+    padding: 0.6rem 0.75rem; margin-bottom: 0.6rem;
+}
+.chat-ad-headline { font-weight: 700; font-size: 0.86rem; color: #0A0A14; }
+.chat-ad-desc { font-size: 0.74rem; color: #6B7280; }
+.chat-ad-cta {
+    background: #6C47FF; color: #fff; font-size: 0.74rem; font-weight: 700;
+    padding: 0.38rem 0.75rem; border-radius: 8px; white-space: nowrap; flex-shrink: 0;
+}
+.chat-ad-meta-section {
+    background: #fff; border: 1px solid #E5E7EB; border-radius: 10px;
+    padding: 0.55rem 0.75rem; margin-bottom: 0.5rem;
+}
+.chat-ad-meta-title {
+    font-size: 0.74rem; font-weight: 700; color: #374151; margin-bottom: 0.35rem;
+    display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;
+}
+.chat-est-views {
+    margin-left: auto; background: #ECFDF5; color: #065F46; font-size: 0.68rem;
+    padding: 0.15rem 0.5rem; border-radius: 999px; font-weight: 700;
+}
+.chat-kw-list { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.chat-kw-pill {
+    background: rgba(108,71,255,0.09); color: #5B21B6; border: 1px solid rgba(108,71,255,0.2);
+    font-size: 0.72rem; font-weight: 600; padding: 0.2rem 0.55rem; border-radius: 999px;
+}
+.chat-ad-suggestion-text { font-size: 0.79rem; color: #374151; line-height: 1.5; }
+.chat-ad-warn {
+    background: #FFFBEB; border: 1px solid #FDE68A; color: #92400E;
+    font-size: 0.76rem; padding: 0.45rem 0.7rem; border-radius: 8px;
+}
+.chat-overall-rec {
+    background: rgba(108,71,255,0.07); border: 1px solid rgba(108,71,255,0.2);
+    color: #3B0764; font-size: 0.81rem; padding: 0.65rem 0.85rem; border-radius: 10px;
 }
 @media (max-width: 767.98px) {
     .chat-container { height: calc(100vh - 96px); border-radius: 0; border: none; }

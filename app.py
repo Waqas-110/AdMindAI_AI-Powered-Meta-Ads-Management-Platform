@@ -2097,8 +2097,21 @@ def api_ai_analyze_media():
         safe_name = f"chat_{uid}_{secrets.token_hex(6)}.{ext}"
         save_path = os.path.join(app.config['UPLOAD_FOLDER'], safe_name)
         f.save(save_path)
-        size_kb = round(os.path.getsize(save_path) / 1024, 1)
+        size_b = os.path.getsize(save_path)
+        size_kb = round(size_b / 1024, 1)
+
+        asset = MediaAsset(
+            user_id=uid,
+            filename=safe_name,
+            original_name=sanitize(f.filename, 200),
+            file_type=media_type,
+            file_size=size_b,
+        )
+        db.session.add(asset)
+        db.session.flush()
+
         saved_items.append({
+            'id': asset.id,
             'original_name': sanitize(f.filename, 120),
             'saved_name': safe_name,
             'type': media_type,
@@ -2111,61 +2124,142 @@ def api_ai_analyze_media():
         return jsonify({'error': 'Unsupported file type. Allowed: PNG, JPG, WEBP, GIF, MP4, MOV, WEBM.'}), 400
 
     lang_rule = (
-        "Respond 100% in Roman Urdu (Urdu written in English script)."
+        "Write all explanations, view_suggestion, warning, and overall_recommendation in Roman Urdu (Urdu in English script). "
+        "Keep ad headlines, primary_text, CTA, and targeting keywords catchy and ad-ready."
         if language == 'ur'
-        else "Respond 100% in clear, professional English."
+        else "Write everything in clear, professional English."
     )
     media_summary = "\n".join(
         f"- {idx+1}. [{item['type'].upper()}] {item['original_name']} ({item['size_kb']} KB, .{item['ext']})"
         for idx, item in enumerate(saved_items)
     )
     prompt = (
-        f"Business: {business.business_name} | Products: {business.products_services or 'General'} | "
+        f"Business: {business.business_name} | Category: {getattr(business, 'business_category', '') or business.industry or 'General'} | "
+        f"Products: {business.products_services or 'General'} | "
         f"Target Audience: {business.target_audience or 'General'} | Goal: {business.marketing_goals or 'Sales & Views'}\n\n"
         f"The user uploaded {len(saved_items)} campaign creative(s):\n{media_summary}\n\n"
         f"{lang_rule}\n"
-        "For EVERY SINGLE uploaded photo and video above (list each one by number and filename), provide:\n"
-        "1. **View & Placement Suggestion**: Best Meta placement (Reels, Stories, or Feed) and how to maximize views.\n"
-        "2. **Creative Hook / Improvement**: Specific tip (3-second hook for videos, text overlay/CTA/lighting for photos) to boost clicks & views.\n"
-        "3. **Warning (if any)**: Any potential issue (e.g., aspect ratio, file format, or missing CTA).\n"
-        "Finally, give a brief overall recommendation on which creative to test first."
+        "Return ONLY valid JSON (no markdown tables, no HTML tags like <br>, no extra text) in this exact schema:\n"
+        "{\n"
+        '  "items": [\n'
+        "    {\n"
+        '      "index": 1,\n'
+        '      "headline": "Short catchy Ad Headline (max 45 chars)",\n'
+        '      "primary_text": "2-sentence engaging ad caption/copy for the post",\n'
+        '      "description": "Short 1-line ad link description",\n'
+        '      "keywords": ["keyword 1", "keyword 2", "keyword 3", "keyword 4", "keyword 5", "keyword 6"],\n'
+        '      "cta": "Shop Now",\n'
+        '      "placement": "Instagram & Facebook Reels",\n'
+        '      "est_views": "2,500 - 8,000+ est. views/week",\n'
+        '      "view_suggestion": "Specific 3-second hook & view-boosting tip for this creative",\n'
+        '      "warning": "Any aspect ratio, audio, or CTA warning (or empty string if none)"\n'
+        "    }\n"
+        "  ],\n"
+        '  "overall_recommendation": "Brief 2-sentence recommendation on which creative to run first"\n'
+        "}"
     )
     ai_res = call_groq_messages(
         [
-            {'role': 'system', 'content': f"You are AdMindAI Meta Ads Creative & View Optimization Expert. {lang_rule}"},
+            {'role': 'system', 'content': f"You are AdMindAI Meta Ads Creative, Headline, Keyword & View Optimization Expert. Return ONLY valid JSON. {lang_rule}"},
             {'role': 'user', 'content': prompt},
         ],
-        temperature=0.7,
-        max_tokens=1300,
+        temperature=0.65,
+        max_tokens=1500,
     )
-    if ai_res['success']:
-        analysis = ai_res['content']
-    else:
-        # Structured fallback so user always gets per-media view suggestions
-        lines = []
-        for idx, item in enumerate(saved_items, 1):
-            if language == 'ur':
-                tip = (
-                    "Reels aur Stories (9:16 vertical) par chalayein, pehle 3 seconds mein strong hook aur offer dikhayein."
-                    if item['type'] == 'video'
-                    else "Instagram/Facebook Feed par clear headline aur 'Shop Now / Learn More' CTA ke sath chalayein."
-                )
-                lines.append(f"**{idx}. {item['original_name']} ({item['type'].upper()})**\n- View Suggestion: {tip}")
-            else:
-                tip = (
-                    "Run on Reels & Stories (9:16 vertical) with a strong 3-second hook and captions for maximum views."
-                    if item['type'] == 'video'
-                    else "Run on Facebook & Instagram Feed with bold value text and a clear CTA button."
-                )
-                lines.append(f"**{idx}. {item['original_name']} ({item['type'].upper()})**\n- View Suggestion: {tip}")
-        analysis = "\n\n".join(lines)
 
+    parsed_items = []
+    overall_rec = ''
+    if ai_res['success']:
+        raw = ai_res['content'].strip()
+        if raw.startswith('```'):
+            raw = re.sub(r'^```(?:json)?\s*', '', raw)
+            raw = re.sub(r'\s*```$', '', raw)
+        try:
+            parsed_json = json.loads(raw)
+            parsed_items = parsed_json.get('items', [])
+            overall_rec = parsed_json.get('overall_recommendation', '')
+        except Exception:
+            parsed_items = []
+
+    # Merge AI results or structured fallback into saved_items
+    biz_prod = business.products_services or business.business_name
+    for idx, item in enumerate(saved_items):
+        ai_item = parsed_items[idx] if idx < len(parsed_items) and isinstance(parsed_items[idx], dict) else {}
+        is_vid = item['type'] == 'video'
+
+        headline = sanitize(ai_item.get('headline', ''), 120) or (
+            f"{business.business_name} — Special Offer!"
+        )
+        primary_text = sanitize(ai_item.get('primary_text', ''), 600) or (
+            f"Discover {biz_prod} at {business.business_name}. Order today for fast delivery and top quality!"
+        )
+        description = sanitize(ai_item.get('description', ''), 200) or (
+            f"Limited time offer on {business.business_name}"
+        )
+        keywords = ai_item.get('keywords')
+        if not isinstance(keywords, list) or not keywords:
+            base_kw = [business.business_name, getattr(business, 'business_category', '') or business.industry or 'Online Shopping',
+                       'Meta Ads', 'Trending Products', 'Best Deals', 'Special Offer']
+            keywords = [k for k in base_kw if k][:6]
+        else:
+            keywords = [sanitize(str(k), 50) for k in keywords[:8] if str(k).strip()]
+
+        cta = sanitize(ai_item.get('cta', ''), 50) or ('Shop Now' if not is_vid else 'Learn More')
+        placement = sanitize(ai_item.get('placement', ''), 100) or (
+            'Instagram & Facebook Reels / Stories (9:16)' if is_vid else 'Facebook & Instagram Feed (1:1 / 4:5)'
+        )
+        est_views = sanitize(ai_item.get('est_views', ''), 80) or (
+            '3,000 - 10,000+ est. views' if is_vid else '1,500 - 5,000+ est. views'
+        )
+        view_suggestion = sanitize(ai_item.get('view_suggestion', ''), 500) or (
+            (
+                'Reels aur Stories (9:16) par chalayein. Pehle 3 seconds mein strong hook, bold text aur clear offer dikhayein taake zyada views aayein.'
+                if is_vid else
+                'Feed par clear product photo, bold headline overlay aur "Shop Now" button ke sath chalayein.'
+            ) if language == 'ur' else (
+                'Run on Reels & Stories (9:16 vertical) with a strong 3-second visual hook and captions to maximize views.'
+                if is_vid else
+                'Run on Facebook & Instagram Feed with crisp contrast, value text, and a clear CTA.'
+            )
+        )
+        warning = sanitize(ai_item.get('warning', ''), 300)
+
+        item.update({
+            'headline': headline,
+            'primary_text': primary_text,
+            'description': description,
+            'keywords': keywords,
+            'cta': cta,
+            'placement': placement,
+            'est_views': est_views,
+            'view_suggestion': view_suggestion,
+            'warning': warning,
+        })
+
+        # Persist AI fields on MediaAsset
+        asset_obj = db.session.get(MediaAsset, item['id'])
+        if asset_obj:
+            asset_obj.ai_headline = headline[:255]
+            asset_obj.ai_primary_text = primary_text
+            asset_obj.ai_description = description
+            asset_obj.ai_cta = cta[:100]
+            asset_obj.ai_placement = placement[:100]
+            asset_obj.ai_quality_feedback = view_suggestion
+
+    if not overall_rec:
+        overall_rec = (
+            f"{saved_items[0]['original_name']} ko pehle test karein aur suggested keywords ke sath campaign launch karein."
+            if language == 'ur'
+            else f"Start by testing {saved_items[0]['original_name']} with the suggested targeting keywords and CTA."
+        )
+
+    db.session.commit()
     log_activity(uid, 'ai_media_analysis', f'Analyzed {len(saved_items)} uploaded creative(s)')
     return jsonify({
         'success': True,
         'files': saved_items,
         'skipped': skipped,
-        'analysis': analysis,
+        'overall_recommendation': overall_rec,
     })
 
 
