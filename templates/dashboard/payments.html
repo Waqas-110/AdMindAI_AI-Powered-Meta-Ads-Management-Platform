@@ -139,7 +139,7 @@
 
 {% block scripts %}
 <script>
-const CURRENCY = {{ currency | tojson }};
+const CURRENCY = {{ (business.currency if business and business.currency else 'PKR') | tojson }};
 const CSRF = document.querySelector('meta[name="csrf-token"]')?.content || '';
 
 function fmtMoney(n) {
