@@ -1,53 +1,124 @@
 {% extends "base.html" %}
 {% block content %}
+
+<!-- Admin Header Banner -->
+<div class="ds-welcome-banner mb-4">
+    <div>
+        <h5 class="fw-bold mb-1">
+            <i class="bi bi-shield-lock-fill text-purple me-2"></i>Admin Control Center
+        </h5>
+        <p class="text-muted mb-0 small">Monitor platform users, active campaigns, revenue, and system activity in real time.</p>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+        <span class="ds-badge ds-badge-live">
+            <i class="bi bi-circle-fill me-1" style="font-size:0.45rem;vertical-align:middle;"></i>{{ astats.active_today }} Active Today
+        </span>
+    </div>
+</div>
+
+<!-- Stats Grid -->
 <div class="row g-3 mb-4">
-    <div class="col-12 col-sm-6 col-md-4">
-        <div class="am-stat-card">
-            <div class="am-stat-icon am-icon-purple"><i class="bi bi-people-fill"></i></div>
-            <div><div class="am-stat-value">{{ total_users }}</div><div class="am-stat-title">Registered Users</div></div>
+    <div class="col-6 col-xl-3">
+        <div class="ds-stat-card">
+            <div class="ds-stat-icon ds-icon-purple"><i class="bi bi-people-fill"></i></div>
+            <div class="ds-stat-body">
+                <div class="ds-stat-value">{{ astats.total_users }}</div>
+                <div class="ds-stat-label">Registered Users</div>
+                <div class="ds-stat-change up"><i class="bi bi-arrow-up-short"></i>+{{ astats.new_this_week }} this week</div>
+            </div>
         </div>
     </div>
-    <div class="col-12 col-sm-6 col-md-4">
-        <div class="am-stat-card">
-            <div class="am-stat-icon am-icon-blue"><i class="bi bi-building"></i></div>
-            <div><div class="am-stat-value">{{ total_biz }}</div><div class="am-stat-title">Business Profiles</div></div>
+    <div class="col-6 col-xl-3">
+        <div class="ds-stat-card">
+            <div class="ds-stat-icon ds-icon-blue"><i class="bi bi-activity"></i></div>
+            <div class="ds-stat-body">
+                <div class="ds-stat-value">{{ astats.active_today }}</div>
+                <div class="ds-stat-label">Active Today</div>
+                <div class="ds-stat-change"><span class="text-muted">Daily logins</span></div>
+            </div>
         </div>
     </div>
-    <div class="col-12 col-sm-12 col-md-4">
-        <div class="am-stat-card">
-            <div class="am-stat-icon am-icon-green"><i class="bi bi-megaphone-fill"></i></div>
-            <div><div class="am-stat-value">{{ total_campaigns }}</div><div class="am-stat-title">Total Campaigns</div></div>
+    <div class="col-6 col-xl-3">
+        <div class="ds-stat-card">
+            <div class="ds-stat-icon ds-icon-green"><i class="bi bi-megaphone-fill"></i></div>
+            <div class="ds-stat-body">
+                <div class="ds-stat-value">{{ astats.total_campaigns }}</div>
+                <div class="ds-stat-label">Total Campaigns</div>
+                <div class="ds-stat-change up">{{ astats.live_campaigns }} Live</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="ds-stat-card">
+            <div class="ds-stat-icon ds-icon-orange"><i class="bi bi-cash-stack"></i></div>
+            <div class="ds-stat-body">
+                <div class="ds-stat-value" style="font-size:1.3rem;">{{ format_money(astats.total_revenue) }}</div>
+                <div class="ds-stat-label">Platform Revenue</div>
+                <div class="ds-stat-change"><span class="text-muted">Total processed</span></div>
+            </div>
         </div>
     </div>
 </div>
 
+<!-- Users & Activity Logs -->
 <div class="row g-3 g-lg-4">
     <div class="col-12 col-lg-7">
-        <div class="am-card">
-            <div class="am-card-header"><span class="am-card-title">User Management</span></div>
+        <div class="ds-card h-100">
+            <div class="ds-card-header">
+                <span class="ds-card-title"><i class="bi bi-people me-2 text-purple"></i>User Management</span>
+                <span class="text-muted small">{{ users|length }} accounts</span>
+            </div>
             <div class="table-responsive">
-                <table class="am-table">
-                    <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Action</th></tr></thead>
+                <table class="ds-table">
+                    <thead>
+                        <tr>
+                            <th>User</th>
+                            <th>Role</th>
+                            <th>Status</th>
+                            <th class="text-end">Action</th>
+                        </tr>
+                    </thead>
                     <tbody>
                         {% for u in users %}
                         <tr>
-                            <td class="fw-semibold text-nowrap">{{ u.full_name }}</td>
-                            <td class="small text-break">{{ u.email }}</td>
-                            <td><span class="badge bg-secondary">{{ u.role }}</span></td>
-                            <td><span class="am-badge-status {{ 'am-status-active' if u.is_active else 'am-status-archived' }}">{{ 'Active' if u.is_active else 'Disabled' }}</span></td>
-                            <td class="text-nowrap">
+                            <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    <div class="dash-user-avatar" style="width:32px;height:32px;font-size:0.78rem;flex-shrink:0;">
+                                        {{ u.full_name[0]|upper }}
+                                    </div>
+                                    <div style="min-width:0;">
+                                        <div class="fw-semibold text-truncate" style="max-width:160px;">{{ u.full_name }}</div>
+                                        <div class="text-muted small text-truncate" style="max-width:180px;">{{ u.email }}</div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                <span class="ds-badge {{ 'ds-badge-live' if u.role == 'admin' else 'ds-badge-demo' }}">
+                                    {{ u.role|capitalize }}
+                                </span>
+                            </td>
+                            <td>
+                                <span class="ds-badge {{ 'ds-badge-live' if u.is_active else 'ds-badge-demo' }}">
+                                    {{ 'Active' if u.is_active else 'Disabled' }}
+                                </span>
+                            </td>
+                            <td class="text-end text-nowrap">
                                 {% if u.id != current_user.id %}
-                                <form method="POST">
+                                <form method="POST" class="d-inline">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                     <input type="hidden" name="user_id" value="{{ u.id }}">
                                     <input type="hidden" name="action" value="toggle_active">
-                                    <button type="submit" class="btn btn-sm btn-outline-purple">{{ 'Disable' if u.is_active else 'Enable' }}</button>
+                                    <button type="submit" class="btn btn-sm {{ 'btn-outline-danger' if u.is_active else 'btn-outline-success' }}">
+                                        {{ 'Disable' if u.is_active else 'Enable' }}
+                                    </button>
                                 </form>
                                 {% else %}
-                                <span class="small text-muted">You</span>
+                                <span class="small text-muted fw-medium">You</span>
                                 {% endif %}
                             </td>
                         </tr>
+                        {% else %}
+                        <tr><td colspan="4" class="text-center text-muted py-4">No users registered yet.</td></tr>
                         {% endfor %}
                     </tbody>
                 </table>
@@ -56,16 +127,33 @@
     </div>
 
     <div class="col-12 col-lg-5">
-        <div class="am-card">
-            <div class="am-card-header"><span class="am-card-title">System Activity Logs</span></div>
-            <div class="am-card-body">
+        <div class="ds-card h-100">
+            <div class="ds-card-header">
+                <span class="ds-card-title"><i class="bi bi-clock-history me-2 text-purple"></i>System Activity Logs</span>
+                <span class="text-muted small">Latest {{ logs|length }}</span>
+            </div>
+            <div class="ds-card-body" style="max-height:460px;overflow-y:auto;">
                 {% for l in logs %}
-                <div class="border-bottom pb-2 mb-2 small text-break">
-                    <div class="fw-semibold">{{ l.action }} <span class="text-muted fw-normal">({{ l.email }})</span></div>
-                    <div class="text-muted">{{ l.details }} &bull; {{ time_ago(l.created_at) }}</div>
+                <div class="d-flex align-items-start gap-2 pb-3 mb-3 {{ 'border-bottom' if not loop.last else '' }}">
+                    <div class="ds-stat-icon ds-icon-purple" style="width:30px;height:30px;font-size:0.8rem;border-radius:8px;flex-shrink:0;">
+                        <i class="bi bi-lightning-fill"></i>
+                    </div>
+                    <div style="min-width:0;flex:1;">
+                        <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap">
+                            <span class="fw-semibold small">{{ l.action }}</span>
+                            <span class="text-muted" style="font-size:0.72rem;">{{ time_ago(l.created_at) }}</span>
+                        </div>
+                        <div class="text-muted small text-break">{{ l.email }}</div>
+                        {% if l.details %}
+                        <div class="text-muted mt-1 text-break" style="font-size:0.76rem;">{{ l.details }}</div>
+                        {% endif %}
+                    </div>
                 </div>
                 {% else %}
-                <div class="text-muted small">No recent activity logs yet.</div>
+                <div class="text-center text-muted py-4 small">
+                    <i class="bi bi-inbox fs-4 d-block mb-2 opacity-50"></i>
+                    No recent activity logs yet.
+                </div>
                 {% endfor %}
             </div>
         </div>
