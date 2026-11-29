@@ -301,7 +301,14 @@ async function uploadAndAnalyzeMedia() {
 
         if (data.success && Array.isArray(data.files)) {
             const bizName = businessContext ? businessContext.business_name : 'Your Business';
+            const defaultSite = businessContext ? (businessContext.website_url || '') : '';
+            const defaultPhone = businessContext ? (businessContext.contact_number || '') : '';
+            const ctaOptionsList = ['Book Now', 'Get Quote', 'Send WhatsApp Message', 'Contact Us', 'Learn More', 'Shop Now', 'Sign Up'];
+            window._analyzedAds = window._analyzedAds || {};
+
             const cardsHtml = data.files.map((item, idx) => {
+                const cardUid = 'adcard_' + Date.now() + '_' + idx;
+                window._analyzedAds[cardUid] = item;
                 const mediaSrc = item.url || localPreviewUrls[idx] || '';
                 const isVid = item.type === 'video';
                 const mediaHtml = mediaSrc
@@ -313,9 +320,14 @@ async function uploadAndAnalyzeMedia() {
                 const warnHtml = item.warning
                     ? `<div class="chat-ad-warn"><i class="bi bi-exclamation-triangle-fill me-1"></i><strong>Warning:</strong> ${escapeHtml(item.warning)}</div>`
                     : '';
+                const aiCta = item.cta || 'Book Now';
+                const allCtas = ctaOptionsList.includes(aiCta) ? ctaOptionsList : [aiCta, ...ctaOptionsList];
+                const ctaOptsHtml = allCtas.map(c => `<option value="${escapeHtml(c)}" ${c === aiCta ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('');
+                const defaultDestType = aiCta.toLowerCase().includes('whatsapp') ? 'whatsapp' : (defaultSite ? 'website' : (defaultPhone ? 'whatsapp' : 'website'));
+                const defaultDestVal = defaultDestType === 'whatsapp' ? defaultPhone : defaultSite;
 
                 return `
-                <div class="chat-ad-card">
+                <div class="chat-ad-card" id="${cardUid}">
                     <div class="chat-ad-card-top">
                         <div>
                             <div class="chat-ad-biz">${escapeHtml(bizName)} <span class="chat-ad-sponsored">• Sponsored Ad Preview</span></div>
@@ -330,8 +342,39 @@ async function uploadAndAnalyzeMedia() {
                             <div class="chat-ad-headline">${escapeHtml(item.headline || '')}</div>
                             <div class="chat-ad-desc">${escapeHtml(item.description || '')}</div>
                         </div>
-                        <span class="chat-ad-cta">${escapeHtml(item.cta || 'Shop Now')}</span>
+                        <span class="chat-ad-cta" id="${cardUid}_ctaPreview">${escapeHtml(aiCta)}</span>
                     </div>
+
+                    <!-- CTA & Destination Controls -->
+                    <div class="chat-ad-meta-section">
+                        <div class="chat-ad-meta-title"><i class="bi bi-cursor-fill me-1 text-purple"></i>CTA Button &amp; Customer Destination</div>
+                        <div class="row g-2">
+                            <div class="col-12 col-sm-4">
+                                <label class="form-label mb-1" style="font-size:.7rem;color:#6B7280;">Button Text</label>
+                                <select class="form-select form-select-sm" id="${cardUid}_ctaSelect"
+                                        onchange="document.getElementById('${cardUid}_ctaPreview').textContent = this.value">
+                                    ${ctaOptsHtml}
+                                </select>
+                            </div>
+                            <div class="col-12 col-sm-4">
+                                <label class="form-label mb-1" style="font-size:.7rem;color:#6B7280;">Send Customer To</label>
+                                <select class="form-select form-select-sm" id="${cardUid}_destType"
+                                        onchange="updateDestPlaceholder('${cardUid}')">
+                                    <option value="website" ${defaultDestType === 'website' ? 'selected' : ''}>🌐 Website URL</option>
+                                    <option value="whatsapp" ${defaultDestType === 'whatsapp' ? 'selected' : ''}>💬 WhatsApp</option>
+                                    <option value="dm">📩 Instagram / FB DM</option>
+                                    <option value="call">📞 Phone Call</option>
+                                </select>
+                            </div>
+                            <div class="col-12 col-sm-4">
+                                <label class="form-label mb-1" style="font-size:.7rem;color:#6B7280;">Link / Number</label>
+                                <input type="text" class="form-control form-control-sm" id="${cardUid}_destVal"
+                                       value="${escapeHtml(defaultDestVal)}"
+                                       placeholder="${defaultDestType === 'whatsapp' ? '+92 300 1234567' : 'https://yourwebsite.com'}">
+                            </div>
+                        </div>
+                    </div>
+
                     <div class="chat-ad-meta-section">
                         <div class="chat-ad-meta-title"><i class="bi bi-tags-fill me-1 text-purple"></i>Target Keywords &amp; Interests</div>
                         <div class="chat-kw-list">${kwHtml}</div>
@@ -341,6 +384,12 @@ async function uploadAndAnalyzeMedia() {
                         <div class="chat-ad-suggestion-text">${escapeHtml(item.view_suggestion || '')}</div>
                     </div>
                     ${warnHtml}
+
+                    <div class="mt-2 d-flex justify-content-end">
+                        <button type="button" class="chat-action-btn" onclick="launchAdFromChat('${cardUid}', this)">
+                            <i class="bi bi-credit-card me-2"></i>Approve &amp; Proceed to Payment →
+                        </button>
+                    </div>
                 </div>`;
             }).join('');
 
@@ -364,6 +413,65 @@ async function uploadAndAnalyzeMedia() {
         document.getElementById('chatSendBtn').disabled = false;
         appendMessage('ai', '⚠️ Network error while uploading media.');
     }
+}
+
+function updateDestPlaceholder(cardUid) {
+    const dtype = document.getElementById(`${cardUid}_destType`)?.value || 'website';
+    const dval = document.getElementById(`${cardUid}_destVal`);
+    if (!dval) return;
+    if (dtype === 'whatsapp' || dtype === 'call') {
+        dval.placeholder = '+92 300 1234567';
+        if (!dval.value && businessContext?.contact_number) dval.value = businessContext.contact_number;
+    } else if (dtype === 'dm') {
+        dval.placeholder = 'Facebook / Instagram Page DM (auto)';
+    } else {
+        dval.placeholder = 'https://yourwebsite.com';
+        if (!dval.value && businessContext?.website_url) dval.value = businessContext.website_url;
+    }
+}
+
+async function launchAdFromChat(cardUid, btn) {
+    const item = (window._analyzedAds || {})[cardUid];
+    if (!item) return;
+    const cta = document.getElementById(`${cardUid}_ctaSelect`)?.value || item.cta || 'Book Now';
+    const destType = document.getElementById(`${cardUid}_destType`)?.value || 'website';
+    const destVal = document.getElementById(`${cardUid}_destVal`)?.value?.trim() || '';
+
+    if ((destType === 'website' || destType === 'whatsapp' || destType === 'call') && !destVal) {
+        alert(destType === 'website' ? 'Please enter your Website URL.' : 'Please enter your WhatsApp / Phone number.');
+        document.getElementById(`${cardUid}_destVal`)?.focus();
+        return;
+    }
+
+    if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Preparing Payment…'; }
+    try {
+        const res = await fetch('/api/ai/launch-from-chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF_TOKEN },
+            body: JSON.stringify({
+                headline: item.headline,
+                primary_text: item.primary_text,
+                description: item.description,
+                cta: cta,
+                destination_type: destType,
+                destination_value: destVal,
+                keywords: item.keywords || [],
+                media_url: item.saved_name || '',
+                media_type: item.type || 'image',
+                budget: businessContext?.monthly_budget || 5000,
+                csrf_token: CSRF_TOKEN
+            })
+        });
+        const data = await res.json();
+        if (data.success && data.redirect) {
+            window.location.href = data.redirect;
+            return;
+        }
+        alert(data.error || 'Could not create campaign.');
+    } catch (e) {
+        alert('Network error. Please try again.');
+    }
+    if (btn) { btn.disabled = false; btn.innerHTML = '<i class="bi bi-credit-card me-2"></i>Approve &amp; Proceed to Payment →'; }
 }
 
 async function sendMessage() {

@@ -13,6 +13,26 @@
     </div>
 </div>
 
+{% if pending_campaign %}
+<div class="ds-card mb-4" style="border:2px solid #6C47FF;background:linear-gradient(135deg,rgba(108,71,255,0.06),rgba(168,85,247,0.03));">
+    <div class="ds-card-body d-flex align-items-center justify-content-between flex-wrap gap-3">
+        <div>
+            <span class="ds-ai-badge mb-1 d-inline-block">Campaign Ready for Payment</span>
+            <h5 class="fw-bold mb-1">{{ pending_campaign.name }}</h5>
+            <div class="small text-muted">{{ pending_campaign.notes or '' }}</div>
+            <div class="small fw-semibold text-purple mt-1">
+                Ad Budget: {{ format_money(pending_campaign.budget) }} + 10% Platform Fee =
+                <strong>{{ format_money(pending_campaign.budget * 1.1) }}</strong>
+            </div>
+        </div>
+        <button id="payCampBtn" class="btn-purple px-4 py-2" style="border-radius:10px;"
+                onclick="initPayment('campaign', {{ pending_campaign.budget }}, {{ pending_campaign.id }})">
+            <i class="bi bi-credit-card me-2"></i>Pay &amp; Launch Campaign
+        </button>
+    </div>
+</div>
+{% endif %}
+
 <!-- Sandbox test card info -->
 <div class="ds-card mb-4" style="background:linear-gradient(135deg,rgba(108,71,255,0.06),rgba(168,85,247,0.03));border:1px solid rgba(108,71,255,0.2);">
     <div class="ds-card-body d-flex align-items-start gap-3 flex-wrap">
@@ -156,23 +176,26 @@ function showPaymentError(msg) {
     el.scrollIntoView({behavior:'smooth', block:'center'});
 }
 
-function initPayment(plan, amount) {
-    const btn = document.getElementById('payProBtn');
+function initPayment(plan, amount, campaignId = null) {
+    const btn = document.getElementById(campaignId ? 'payCampBtn' : 'payProBtn');
     const txt = document.getElementById('payProBtnText');
     const spin = document.getElementById('payProBtnSpinner');
 
     // Show spinner
-    if (txt) txt.style.display = 'none';
-    if (spin) spin.style.display = 'inline';
+    if (!campaignId) {
+        if (txt) txt.style.display = 'none';
+        if (spin) spin.style.display = 'inline';
+    }
     if (btn) btn.disabled = true;
-    document.getElementById('paymentAlert').style.display = 'none';
+    const alertEl = document.getElementById('paymentAlert');
+    if (alertEl) alertEl.style.display = 'none';
 
     const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
 
     fetch('/api/payment/initiate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
-        body: JSON.stringify({ plan, amount, csrf_token: csrf })
+        body: JSON.stringify({ plan, amount, campaign_id: campaignId, csrf_token: csrf })
     })
     .then(r => r.json())
     .then(data => {

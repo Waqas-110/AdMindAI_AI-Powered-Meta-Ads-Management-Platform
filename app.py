@@ -1843,11 +1843,14 @@ def dashboard_chat():
         business_json = {
             'id': business.id,
             'business_name': business.business_name,
+            'business_category': getattr(business, 'business_category', '') or '',
             'industry': business.industry or '',
             'products_services': business.products_services or '',
             'target_audience': business.target_audience or '',
             'target_country': getattr(business, 'target_country', '') or '',
             'target_city': getattr(business, 'target_city', '') or '',
+            'website_url': business.website_url or '',
+            'contact_number': getattr(business, 'contact_number', '') or '',
             'monthly_budget': float(business.monthly_budget or 0),
             'currency': business.currency or 'PKR',
             'marketing_goals': business.marketing_goals or '',
@@ -2148,7 +2151,7 @@ def api_ai_analyze_media():
         '      "primary_text": "2-sentence engaging ad caption/copy for the post",\n'
         '      "description": "Short 1-line ad link description",\n'
         '      "keywords": ["keyword 1", "keyword 2", "keyword 3", "keyword 4", "keyword 5", "keyword 6"],\n'
-        '      "cta": "Shop Now",\n'
+        '      "cta": "Choose the best CTA for this business type: Book Now / Get Quote / Send WhatsApp Message / Contact Us (for services like landscaping, real estate, salons, clinics) OR Shop Now / Learn More (for products/ecommerce)",\n'
         '      "placement": "Instagram & Facebook Reels",\n'
         '      "est_views": "2,500 - 8,000+ est. views/week",\n'
         '      "view_suggestion": "Specific 3-second hook & view-boosting tip for this creative",\n'
@@ -2204,7 +2207,13 @@ def api_ai_analyze_media():
         else:
             keywords = [sanitize(str(k), 50) for k in keywords[:8] if str(k).strip()]
 
-        cta = sanitize(ai_item.get('cta', ''), 50) or ('Shop Now' if not is_vid else 'Learn More')
+        biz_text = f"{getattr(business, 'business_category', '')} {business.industry} {business.products_services} {business.business_name}".lower()
+        is_service = any(w in biz_text for w in (
+            'landscap', 'service', 'salon', 'clinic', 'real estate', 'agency', 'consult',
+            'repair', 'clean', 'design', 'construct', 'garden', 'lawn', 'book', 'appointment', 'tour', 'travel'
+        ))
+        default_cta = 'Book Now' if is_service else ('Shop Now' if not is_vid else 'Learn More')
+        cta = sanitize(ai_item.get('cta', ''), 50) or default_cta
         placement = sanitize(ai_item.get('placement', ''), 100) or (
             'Instagram & Facebook Reels / Stories (9:16)' if is_vid else 'Facebook & Instagram Feed (1:1 / 4:5)'
         )
@@ -2263,17 +2272,100 @@ def api_ai_analyze_media():
     })
 
 
+@app.route('/api/ai/launch-from-chat', methods=['POST'])
+@login_required
+def api_ai_launch_from_chat():
+    uid = session['user_id']
+    if not verify_csrf_soft():
+        return jsonify({'error': 'Invalid CSRF token.'}), 403
+
+    data = request.get_json(silent=True) or {}
+    business = Business.query.filter_by(user_id=uid).order_by(Business.id.desc()).first()
+    if not business:
+        return jsonify({'error': 'Please create your Business Profile first.'}), 400
+
+    headline = sanitize(data.get('headline', ''), 255) or f"{business.business_name} Campaign"
+    primary_text = sanitize(data.get('primary_text', ''), 1500)
+    description = sanitize(data.get('description', ''), 500)
+    cta = sanitize(data.get('cta', 'Book Now'), 100)
+    dest_type = sanitize(data.get('destination_type', 'website'), 30)
+    dest_val = sanitize(data.get('destination_value', ''), 500)
+    media_url = sanitize(data.get('media_url', ''), 300) or None
+    media_type = sanitize(data.get('media_type', 'image'), 20)
+    keywords = data.get('keywords') or []
+    budget = max(500.0, float(data.get('budget') or business.monthly_budget or 5000))
+
+    camp_name = sanitize(data.get('campaign_name', ''), 200) or f"{business.business_name} - {cta} Ad"
+    notes = f"CTA: {cta} | Destination ({dest_type}): {dest_val or 'N/A'}"
+
+    campaign = Campaign(
+        user_id=uid,
+        business_id=business.id,
+        name=camp_name,
+        objective='leads' if cta in ('Book Now', 'Get Quote', 'Send WhatsApp Message', 'Contact Us') else 'sales',
+        platform='meta',
+        status='draft',
+        budget=budget,
+        daily_budget=round(budget / 7, 2),
+        media_url=media_url,
+        notes=notes,
+        payment_status='unpaid',
+        is_demo=(META_API_MODE == 'demo'),
+    )
+    db.session.add(campaign)
+    db.session.flush()
+
+    db.session.add(Advertisement(
+        user_id=uid,
+        campaign_id=campaign.id,
+        name=camp_name,
+        headline=headline,
+        primary_text=primary_text,
+        description=description,
+        cta=cta,
+        media_url=media_url,
+        ad_type=media_type,
+        status='draft',
+    ))
+
+    if isinstance(keywords, list):
+        for kw in keywords[:10]:
+            kw_clean = sanitize(str(kw), 255)
+            if kw_clean:
+                db.session.add(Keyword(
+                    user_id=uid,
+                    business_id=business.id,
+                    keyword=kw_clean,
+                    type='broad',
+                    category='AI Chat Creative',
+                    is_saved=True,
+                ))
+
+    db.session.commit()
+    log_activity(uid, 'campaign_created', f'Created campaign from AI Chat: {camp_name}', campaign.id)
+    return jsonify({
+        'success': True,
+        'campaign_id': campaign.id,
+        'redirect': url_for('dashboard_payments', campaign_id=campaign.id),
+    })
+
+
 # ─── Payments ─────────────────────────────────────────────────────────────────
 @app.route('/dashboard/payments')
 @login_required
 def dashboard_payments():
     uid = session['user_id']
     payments = Payment.query.filter_by(user_id=uid).order_by(Payment.id.desc()).all()
+    pending_campaign = None
+    cid = request.args.get('campaign_id')
+    if cid and cid.isdigit():
+        pending_campaign = Campaign.query.filter_by(id=int(cid), user_id=uid).first()
     return render_template(
         'dashboard/payments.html',
         page_title='Payments & Billing',
         active_nav='payments',
         payments=payments,
+        pending_campaign=pending_campaign,
     )
 
 
@@ -2287,6 +2379,12 @@ def api_payment_initiate():
     data = request.get_json(silent=True) or {}
     plan = sanitize(data.get('plan', 'pro'), 50)
     amount = max(100.0, float(data.get('amount', 4999)))
+    campaign_id = data.get('campaign_id')
+    if campaign_id:
+        try:
+            campaign_id = int(campaign_id)
+        except (TypeError, ValueError):
+            campaign_id = None
 
     commission_pct = float(os.environ.get('VITE_PLATFORM_COMMISSION_PERCENT', '10') or 10)
     platform_fee = round(amount * (commission_pct / 100.0), 2)
@@ -2301,7 +2399,7 @@ def api_payment_initiate():
     tx_ref = sp['tracker']
     payment = Payment(
         user_id=uid,
-        campaign_id=None,
+        campaign_id=campaign_id,
         ad_budget=amount,
         platform_fee=platform_fee,
         total_amount=total,
@@ -2344,8 +2442,15 @@ def api_payment_verify():
     res = verify_safepay_tracker(tracker)
     if res.get('paid'):
         payment.status = 'paid'
+        if payment.campaign_id:
+            camp = Campaign.query.filter_by(id=payment.campaign_id, user_id=uid).first()
+            if camp:
+                camp.payment_status = 'paid'
+                camp.status = 'active'
+                for ad in Advertisement.query.filter_by(campaign_id=camp.id, user_id=uid).all():
+                    ad.status = 'active'
         db.session.commit()
-        log_activity(uid, 'payment_verified', f'Verified Safepay payment {tracker}')
+        log_activity(uid, 'payment_verified', f'Verified Safepay payment {tracker}', payment.campaign_id)
         return jsonify({'success': True, 'status': 'paid', 'message': 'Payment verified as PAID by Safepay.'})
 
     return jsonify({
