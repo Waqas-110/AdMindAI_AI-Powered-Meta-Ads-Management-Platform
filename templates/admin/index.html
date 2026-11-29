@@ -1,19 +1,19 @@
 {% extends "base.html" %}
 {% block content %}
 <div class="row g-3 mb-4">
-    <div class="col-md-4">
+    <div class="col-12 col-sm-6 col-md-4">
         <div class="am-stat-card">
             <div class="am-stat-icon am-icon-purple"><i class="bi bi-people-fill"></i></div>
             <div><div class="am-stat-value">{{ total_users }}</div><div class="am-stat-title">Registered Users</div></div>
         </div>
     </div>
-    <div class="col-md-4">
+    <div class="col-12 col-sm-6 col-md-4">
         <div class="am-stat-card">
             <div class="am-stat-icon am-icon-blue"><i class="bi bi-building"></i></div>
             <div><div class="am-stat-value">{{ total_biz }}</div><div class="am-stat-title">Business Profiles</div></div>
         </div>
     </div>
-    <div class="col-md-4">
+    <div class="col-12 col-sm-12 col-md-4">
         <div class="am-stat-card">
             <div class="am-stat-icon am-icon-green"><i class="bi bi-megaphone-fill"></i></div>
             <div><div class="am-stat-value">{{ total_campaigns }}</div><div class="am-stat-title">Total Campaigns</div></div>
@@ -21,8 +21,8 @@
     </div>
 </div>
 
-<div class="row g-4">
-    <div class="col-lg-7">
+<div class="row g-3 g-lg-4">
+    <div class="col-12 col-lg-7">
         <div class="am-card">
             <div class="am-card-header"><span class="am-card-title">User Management</span></div>
             <div class="table-responsive">
@@ -31,11 +31,11 @@
                     <tbody>
                         {% for u in users %}
                         <tr>
-                            <td class="fw-semibold">{{ u.full_name }}</td>
-                            <td class="small">{{ u.email }}</td>
+                            <td class="fw-semibold text-nowrap">{{ u.full_name }}</td>
+                            <td class="small text-break">{{ u.email }}</td>
                             <td><span class="badge bg-secondary">{{ u.role }}</span></td>
                             <td><span class="am-badge-status {{ 'am-status-active' if u.is_active else 'am-status-archived' }}">{{ 'Active' if u.is_active else 'Disabled' }}</span></td>
-                            <td>
+                            <td class="text-nowrap">
                                 {% if u.id != current_user.id %}
                                 <form method="POST">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -55,15 +55,17 @@
         </div>
     </div>
 
-    <div class="col-lg-5">
+    <div class="col-12 col-lg-5">
         <div class="am-card">
             <div class="am-card-header"><span class="am-card-title">System Activity Logs</span></div>
             <div class="am-card-body">
                 {% for l in logs %}
-                <div class="border-bottom pb-2 mb-2 small">
+                <div class="border-bottom pb-2 mb-2 small text-break">
                     <div class="fw-semibold">{{ l.action }} <span class="text-muted fw-normal">({{ l.email }})</span></div>
                     <div class="text-muted">{{ l.details }} &bull; {{ time_ago(l.created_at) }}</div>
                 </div>
+                {% else %}
+                <div class="text-muted small">No recent activity logs yet.</div>
                 {% endfor %}
             </div>
         </div>

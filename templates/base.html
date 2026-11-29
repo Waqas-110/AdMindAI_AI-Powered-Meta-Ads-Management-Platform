@@ -47,6 +47,12 @@
 
         <!-- Navigation -->
         <nav class="dash-nav">
+            {% if current_user and current_user.role == 'admin' %}
+            <div class="dash-nav-section">Administration</div>
+            <a href="{{ url_for('admin_index') }}" class="dash-nav-link {{ 'active' if active_nav == 'admin' else '' }}">
+                <i class="bi bi-shield-lock-fill"></i> <span>Admin Dashboard</span>
+            </a>
+            {% else %}
             <div class="dash-nav-section">Overview</div>
             <a href="{{ url_for('dashboard_index') }}" class="dash-nav-link {{ 'active' if active_nav == 'dashboard' else '' }}">
                 <i class="bi bi-grid-1x2-fill"></i> <span>Dashboard</span>
@@ -93,12 +99,6 @@
             <a href="{{ url_for('dashboard_settings') }}" class="dash-nav-link {{ 'active' if active_nav == 'settings' else '' }}">
                 <i class="bi bi-gear-fill"></i> <span>Settings</span>
             </a>
-
-            {% if current_user and current_user.role == 'admin' %}
-            <div class="dash-nav-section">Administration</div>
-            <a href="{{ url_for('admin_index') }}" class="dash-nav-link {{ 'active' if active_nav == 'admin' else '' }}">
-                <i class="bi bi-shield-lock-fill"></i> <span>Admin Panel</span>
-            </a>
             {% endif %}
         </nav>
 
@@ -106,7 +106,7 @@
         <div class="dash-sidebar-footer">
             <div class="dash-ai-status">
                 <span class="dash-ai-dot"></span>
-                <span>AI Engine Active</span>
+                <span>{{ 'Admin Control' if current_user and current_user.role == 'admin' else 'AI Engine Active' }}</span>
             </div>
             <a href="{{ url_for('logout') }}" class="dash-logout-btn">
                 <i class="bi bi-box-arrow-right me-1"></i> Logout
@@ -123,7 +123,7 @@
         <!-- Topbar -->
         <header class="dash-topbar">
             <div class="dash-topbar-left">
-                <button class="dash-menu-btn" onclick="toggleSidebar()">
+                <button class="dash-menu-btn" onclick="toggleSidebar()" aria-label="Toggle Menu">
                     <i class="bi bi-list fs-5"></i>
                 </button>
                 <div class="dash-breadcrumb">
@@ -137,12 +137,14 @@
                         Meta: {{ 'Demo Mode' if META_API_MODE == 'demo' else 'Live Mode' }}
                     </span>
                 </div>
+                {% if not (current_user and current_user.role == 'admin') %}
                 <a href="{{ url_for('dashboard_campaigns') }}" class="dash-new-campaign-btn">
-                    <i class="bi bi-plus-lg me-1"></i>New Campaign
+                    <i class="bi bi-plus-lg me-1"></i><span class="d-none d-sm-inline">New Campaign</span><span class="d-inline d-sm-none">New</span>
                 </a>
                 <a href="{{ url_for('dashboard_chat') }}" class="dash-ai-btn" title="AI Assistant">
                     <i class="bi bi-robot"></i>
                 </a>
+                {% endif %}
                 <a href="{{ url_for('logout') }}" class="btn btn-sm btn-outline-danger d-inline-flex align-items-center" title="Sign Out">
                     <i class="bi bi-box-arrow-right me-1"></i><span class="d-none d-sm-inline">Sign Out</span>
                 </a>

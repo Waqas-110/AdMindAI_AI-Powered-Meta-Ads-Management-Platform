@@ -160,6 +160,14 @@ def inject_globals():
 
 
 # ─── Landing Page ─────────────────────────────────────────────────────────────
+@app.before_request
+def restrict_admin_to_admin_panel():
+    """Ensure admin accounts only access Admin Dashboard (never regular user dashboard)."""
+    if is_logged_in() and is_admin():
+        if request.path.startswith('/dashboard') or request.path.startswith('/onboarding'):
+            return redirect(url_for('admin_index'))
+
+
 @app.route('/')
 def index():
     if is_logged_in():
