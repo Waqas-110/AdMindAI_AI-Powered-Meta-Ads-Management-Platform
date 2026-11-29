@@ -2356,6 +2356,7 @@ def api_ai_launch_from_chat():
 def dashboard_payments():
     uid = session['user_id']
     payments = Payment.query.filter_by(user_id=uid).order_by(Payment.id.desc()).all()
+    business = Business.query.filter_by(user_id=uid).order_by(Business.id.desc()).first()
     pending_campaign = None
     cid = request.args.get('campaign_id')
     if cid and cid.isdigit():
@@ -2365,6 +2366,7 @@ def dashboard_payments():
         page_title='Payments & Billing',
         active_nav='payments',
         payments=payments,
+        business=business,
         pending_campaign=pending_campaign,
     )
 
@@ -2458,6 +2460,83 @@ def api_payment_verify():
         'status': payment.status,
         'safepay_state': res.get('state', 'PENDING'),
         'message': f"Safepay status is {res.get('state', 'PENDING')}. Complete checkout first.",
+    })
+
+
+@app.route('/api/payment/sandbox-complete', methods=['POST'])
+@login_required
+def api_payment_sandbox_complete():
+    """Complete a Sandbox test payment (Ad Budget + 10% Platform Fee) and activate campaign."""
+    if not verify_csrf_soft():
+        return jsonify({'error': 'Invalid CSRF token.'}), 403
+
+    uid = session['user_id']
+    data = request.get_json(silent=True) or {}
+    if os.environ.get('SAFEPAY_ENV', 'sandbox').strip() != 'sandbox':
+        return jsonify({'error': 'Sandbox completion is only allowed in Sandbox mode.'}), 403
+
+    business = Business.query.filter_by(user_id=uid).order_by(Business.id.desc()).first()
+    currency = (business.currency if business and business.currency else 'PKR')
+    amount = max(100.0, float(data.get('amount') or (business.monthly_budget if business else 5000) or 5000))
+    campaign_id = data.get('campaign_id')
+    if campaign_id:
+        try:
+            campaign_id = int(campaign_id)
+        except (TypeError, ValueError):
+            campaign_id = None
+
+    commission_pct = float(os.environ.get('VITE_PLATFORM_COMMISSION_PERCENT', '10') or 10)
+    platform_fee = round(amount * (commission_pct / 100.0), 2)
+    total = round(amount + platform_fee, 2)
+
+    tracker = sanitize(data.get('tracker', ''), 100)
+    payment = Payment.query.filter_by(user_id=uid, transaction_ref=tracker).first() if tracker else None
+
+    if not payment:
+        order_id = f"ADM-{uid}-{secrets.token_hex(3).upper()}"
+        sp = create_safepay_checkout(total, currency, order_id=order_id)
+        tx_ref = sp.get('tracker') if sp.get('success') else f"SP-SBX-{secrets.token_hex(4).upper()}"
+        payment = Payment(
+            user_id=uid,
+            campaign_id=campaign_id,
+            ad_budget=amount,
+            platform_fee=platform_fee,
+            total_amount=total,
+            currency=currency,
+            gateway='safepay_sandbox',
+            transaction_ref=tx_ref,
+            status='paid',
+        )
+        db.session.add(payment)
+    else:
+        payment.status = 'paid'
+        tx_ref = payment.transaction_ref
+
+    if payment.campaign_id:
+        camp = Campaign.query.filter_by(id=payment.campaign_id, user_id=uid).first()
+        if camp:
+            camp.budget = amount
+            camp.platform_fee = platform_fee
+            camp.payment_status = 'paid'
+            camp.status = 'active'
+            if camp.impressions == 0 and META_API_MODE == 'demo':
+                camp.impressions = random.randint(1800, 7500)
+                camp.clicks = random.randint(45, 240)
+                camp.spend = round(amount * 0.12, 2)
+                camp.conversions = random.randint(3, 18)
+            for ad in Advertisement.query.filter_by(campaign_id=camp.id, user_id=uid).all():
+                ad.status = 'active'
+
+    db.session.commit()
+    log_activity(uid, 'safepay_payment_confirmed', f'Sandbox payment confirmed: {currency} {total:,.0f} ({tx_ref})', payment.campaign_id)
+    return jsonify({
+        'success': True,
+        'transaction_ref': tx_ref,
+        'ad_budget': amount,
+        'platform_fee': platform_fee,
+        'total_amount': total,
+        'currency': currency,
+        'redirect': url_for('dashboard_index'),
     })
 
 

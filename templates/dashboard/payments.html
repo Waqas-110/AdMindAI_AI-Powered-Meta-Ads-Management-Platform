@@ -1,114 +1,83 @@
 {% extends "base.html" %}
 {% block content %}
+
+{% set default_budget = pending_campaign.budget if pending_campaign else (business.monthly_budget if business and business.monthly_budget else 5000) %}
+{% set currency = business.currency if business and business.currency else 'PKR' %}
+
 <div class="ds-card mb-4" style="border-left:4px solid #6C47FF;">
     <div class="ds-card-body d-flex align-items-center gap-3 flex-wrap">
         <div class="ds-stat-icon ds-icon-purple"><i class="bi bi-credit-card-fill"></i></div>
         <div>
-            <div class="fw-bold">Payments &amp; Billing</div>
-            <div class="small text-muted">SafePay Sandbox — Test environment. No real money is charged.</div>
+            <div class="fw-bold">Ads Budget &amp; Billing (10% Platform Fee)</div>
+            <div class="small text-muted">Aapke Monthly Ads Budget par sirf 10% platform charges apply hote hain — koi hidden fee nahi.</div>
         </div>
         <span class="ds-badge" style="background:#FFFBEB;color:#92400E;border:1px solid #FDE68A;margin-left:auto;">
-            <i class="bi bi-info-circle me-1"></i>Sandbox Mode
+            <i class="bi bi-info-circle me-1"></i>SafePay Sandbox
         </span>
     </div>
 </div>
 
-{% if pending_campaign %}
-<div class="ds-card mb-4" style="border:2px solid #6C47FF;background:linear-gradient(135deg,rgba(108,71,255,0.06),rgba(168,85,247,0.03));">
-    <div class="ds-card-body d-flex align-items-center justify-content-between flex-wrap gap-3">
-        <div>
-            <span class="ds-ai-badge mb-1 d-inline-block">Campaign Ready for Payment</span>
-            <h5 class="fw-bold mb-1">{{ pending_campaign.name }}</h5>
-            <div class="small text-muted">{{ pending_campaign.notes or '' }}</div>
-            <div class="small fw-semibold text-purple mt-1">
-                Ad Budget: {{ format_money(pending_campaign.budget) }} + 10% Platform Fee =
-                <strong>{{ format_money(pending_campaign.budget * 1.1) }}</strong>
-            </div>
-        </div>
-        <button id="payCampBtn" class="btn-purple px-4 py-2" style="border-radius:10px;"
-                onclick="initPayment('campaign', {{ pending_campaign.budget }}, {{ pending_campaign.id }})">
-            <i class="bi bi-credit-card me-2"></i>Pay &amp; Launch Campaign
-        </button>
+<!-- Monthly Ads Budget + 10% Platform Fee Checkout Card -->
+<div class="ds-card mb-4" style="border:2px solid #6C47FF;background:linear-gradient(135deg,rgba(108,71,255,0.05),rgba(168,85,247,0.02));">
+    <div class="ds-card-header">
+        <span class="ds-card-title">
+            <i class="bi bi-calculator me-2 text-purple"></i>
+            {% if pending_campaign %}Campaign Checkout: {{ pending_campaign.name }}{% else %}Monthly Ads Budget Payment{% endif %}
+        </span>
+        {% if pending_campaign %}
+        <span class="ds-ai-badge">Ready to Launch</span>
+        {% endif %}
     </div>
-</div>
-{% endif %}
+    <div class="ds-card-body">
+        {% if pending_campaign and pending_campaign.notes %}
+        <div class="small text-muted mb-3">{{ pending_campaign.notes }}</div>
+        {% endif %}
 
-<!-- Sandbox test card info -->
-<div class="ds-card mb-4" style="background:linear-gradient(135deg,rgba(108,71,255,0.06),rgba(168,85,247,0.03));border:1px solid rgba(108,71,255,0.2);">
-    <div class="ds-card-body d-flex align-items-start gap-3 flex-wrap">
-        <div class="ds-stat-icon ds-icon-purple" style="flex-shrink:0;"><i class="bi bi-shield-check"></i></div>
-        <div>
-            <div class="fw-semibold mb-1"><i class="bi bi-info-circle me-1 text-purple"></i>Sandbox Mode — Yeh demo payment hai. Koi real paise nahi katenge.</div>
-            <div class="small text-muted">
-                Test Card: <code class="text-purple fw-semibold">4111 1111 1111 1111</code> &nbsp;|&nbsp;
-                Exp: <code class="text-purple fw-semibold">12/26</code> &nbsp;|&nbsp;
-                CVV: <code class="text-purple fw-semibold">123</code>
+        <div class="row g-4 align-items-center">
+            <div class="col-12 col-md-6">
+                <label class="form-label fw-semibold small">Monthly Ads Budget ({{ currency }})</label>
+                <div class="input-group">
+                    <span class="input-group-text fw-bold">{{ currency }}</span>
+                    <input type="number" id="adBudgetInput" class="form-control form-control-lg fw-bold"
+                           min="500" step="100" value="{{ default_budget|int }}" oninput="recalcBudget()">
+                </div>
+                <div class="small text-muted mt-1">
+                    {% if business %}Business Profile Budget: {{ format_money(business.monthly_budget, currency) }}/mo{% endif %}
+                </div>
             </div>
-            <div class="small text-muted mt-1">Subscribe button click karne par SafePay Sandbox checkout page khulega jahan card details enter kar sakte hain.</div>
-        </div>
-    </div>
-</div>
 
-<!-- Payment Plans -->
-<div class="row g-4 mb-4">
-    <div class="col-12 col-md-4">
-        <div class="ds-card h-100">
-            <div class="ds-card-body text-center p-4">
-                <div class="fw-bold text-muted small mb-1">Starter</div>
-                <div style="font-size:2.5rem;font-weight:900;color:#0A0A14;">Free</div>
-                <div class="text-muted small mb-3">Forever</div>
-                <ul class="list-unstyled text-start mb-4" style="font-size:.875rem;">
-                    <li class="py-1"><i class="bi bi-check-circle-fill text-success me-2"></i>5 AI Campaigns</li>
-                    <li class="py-1"><i class="bi bi-check-circle-fill text-success me-2"></i>AI Strategy Generator</li>
-                    <li class="py-1"><i class="bi bi-check-circle-fill text-success me-2"></i>Keyword Tool</li>
-                    <li class="py-1"><i class="bi bi-check-circle-fill text-success me-2"></i>Basic Analytics</li>
-                    <li class="py-1"><i class="bi bi-x-circle-fill text-danger me-2"></i>AI Chat Assistant</li>
-                    <li class="py-1"><i class="bi bi-x-circle-fill text-danger me-2"></i>Meta API</li>
-                </ul>
-                <span class="btn-outline-purple d-block text-center py-2" style="cursor:default;border-radius:10px;">Current Plan</span>
+            <div class="col-12 col-md-6">
+                <div class="p-3 rounded-3" style="background:#fff;border:1px solid #E5E7EB;">
+                    <div class="d-flex justify-content-between small mb-2">
+                        <span class="text-muted">Monthly Ads Budget:</span>
+                        <span class="fw-semibold" id="summaryBudget">{{ format_money(default_budget, currency) }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between small mb-2">
+                        <span class="text-muted">Platform Charges (10%):</span>
+                        <span class="fw-semibold text-purple" id="summaryFee">{{ format_money(default_budget * 0.10, currency) }}</span>
+                    </div>
+                    <hr class="my-2">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="fw-bold">Total Payable:</span>
+                        <span class="fw-bold fs-5 text-purple" id="summaryTotal">{{ format_money(default_budget * 1.10, currency) }}</span>
+                    </div>
+                </div>
             </div>
         </div>
-    </div>
-    <div class="col-12 col-md-4">
-        <div class="ds-card h-100" style="border-color:rgba(108,71,255,0.4);background:linear-gradient(135deg,rgba(108,71,255,0.03),rgba(168,85,247,0.02));">
-            <div class="ds-card-body text-center p-4">
-                <div class="ds-ai-badge mb-2">Most Popular</div>
-                <div class="fw-bold small mb-1" style="color:#6C47FF;">Pro</div>
-                <div style="font-size:2.5rem;font-weight:900;color:#0A0A14;">PKR 4,999</div>
-                <div class="text-muted small mb-3">/month</div>
-                <ul class="list-unstyled text-start mb-4" style="font-size:.875rem;">
-                    <li class="py-1"><i class="bi bi-check-circle-fill text-success me-2"></i>Unlimited Campaigns</li>
-                    <li class="py-1"><i class="bi bi-check-circle-fill text-success me-2"></i>AI Chat Assistant</li>
-                    <li class="py-1"><i class="bi bi-check-circle-fill text-success me-2"></i>Meta Ads API</li>
-                    <li class="py-1"><i class="bi bi-check-circle-fill text-success me-2"></i>Full Analytics</li>
-                    <li class="py-1"><i class="bi bi-check-circle-fill text-success me-2"></i>AI Optimization</li>
-                    <li class="py-1"><i class="bi bi-check-circle-fill text-success me-2"></i>Priority Support</li>
-                </ul>
-                <button id="payProBtn" class="btn-purple d-block w-100 text-center py-2" style="border-radius:10px;" onclick="initPayment('pro', 4999)">
-                    <span id="payProBtnText"><i class="bi bi-credit-card me-2"></i>Subscribe — Sandbox Pay</span>
-                    <span id="payProBtnSpinner" style="display:none;"><span class="spinner-border spinner-border-sm me-2"></span>Opening SafePay...</span>
-                </button>
-            </div>
+
+        <div class="d-flex flex-wrap gap-2 mt-4">
+            <button id="payInstantBtn" class="btn-purple px-4 py-2" style="border-radius:10px;"
+                    onclick="completeSandboxPayment({{ pending_campaign.id if pending_campaign else 'null' }})">
+                <i class="bi bi-check-circle me-2"></i>Complete Sandbox Payment &amp; Launch
+            </button>
+            <button id="payProBtn" class="btn-outline-purple px-3 py-2" style="border-radius:10px;"
+                    onclick="initHostedPayment({{ pending_campaign.id if pending_campaign else 'null' }})">
+                <i class="bi bi-box-arrow-up-right me-2"></i>Open SafePay Hosted Checkout
+            </button>
         </div>
-    </div>
-    <div class="col-12 col-md-4">
-        <div class="ds-card h-100">
-            <div class="ds-card-body text-center p-4">
-                <div class="fw-bold text-muted small mb-1">Enterprise</div>
-                <div style="font-size:2.5rem;font-weight:900;color:#0A0A14;">Custom</div>
-                <div class="text-muted small mb-3">Contact us</div>
-                <ul class="list-unstyled text-start mb-4" style="font-size:.875rem;">
-                    <li class="py-1"><i class="bi bi-check-circle-fill text-success me-2"></i>Everything in Pro</li>
-                    <li class="py-1"><i class="bi bi-check-circle-fill text-success me-2"></i>Dedicated Account Manager</li>
-                    <li class="py-1"><i class="bi bi-check-circle-fill text-success me-2"></i>Custom AI Training</li>
-                    <li class="py-1"><i class="bi bi-check-circle-fill text-success me-2"></i>White-label Option</li>
-                    <li class="py-1"><i class="bi bi-check-circle-fill text-success me-2"></i>SLA Guarantee</li>
-                    <li class="py-1"><i class="bi bi-check-circle-fill text-success me-2"></i>API Access</li>
-                </ul>
-                <a href="{{ INSTAGRAM_URL }}" target="_blank" class="btn-outline-purple d-block text-center py-2" style="border-radius:10px;text-decoration:none;">
-                    <i class="bi bi-instagram me-2"></i>Contact Us
-                </a>
-            </div>
+        <div class="small text-muted mt-2">
+            <i class="bi bi-shield-check text-success me-1"></i>
+            Sandbox Mode: Agar SafePay ki external 3DS page par 500 error aaye, to <strong>Complete Sandbox Payment &amp; Launch</strong> button se instant test payment confirm karein.
         </div>
     </div>
 </div>
@@ -131,7 +100,7 @@
                     <th>Date</th>
                     <th>Transaction ID</th>
                     <th>Ad Budget</th>
-                    <th>Platform Fee</th>
+                    <th>Platform Fee (10%)</th>
                     <th>Total</th>
                     <th>Status</th>
                 </tr>
@@ -155,7 +124,8 @@
                             {{ p.status|capitalize }}
                         </span>
                         {% if p.status == 'pending' and p.transaction_ref %}
-                        <button class="btn btn-sm btn-link p-0 ms-1 text-purple" onclick="verifyPayment('{{ p.transaction_ref }}')">Verify</button>
+                        <button class="btn btn-sm btn-link p-0 ms-1 text-purple" onclick="confirmPendingSandbox('{{ p.transaction_ref }}', {{ p.ad_budget }}, {{ p.campaign_id if p.campaign_id else 'null' }})">Confirm</button>
+                        <button class="btn btn-sm btn-link p-0 ms-1 text-muted" onclick="verifyPayment('{{ p.transaction_ref }}')">Verify</button>
                         {% endif %}
                     </td>
                 </tr>
@@ -169,68 +139,108 @@
 
 {% block scripts %}
 <script>
-function showPaymentError(msg) {
-    const el = document.getElementById('paymentAlert');
-    document.getElementById('paymentAlertMsg').innerHTML = '<i class="bi bi-exclamation-triangle-fill me-2 text-danger"></i>' + msg;
-    el.style.display = 'block';
-    el.scrollIntoView({behavior:'smooth', block:'center'});
+const CURRENCY = {{ currency | tojson }};
+const CSRF = document.querySelector('meta[name="csrf-token"]')?.content || '';
+
+function fmtMoney(n) {
+    return CURRENCY + ' ' + Math.round(n).toLocaleString();
 }
 
-function initPayment(plan, amount, campaignId = null) {
-    const btn = document.getElementById(campaignId ? 'payCampBtn' : 'payProBtn');
-    const txt = document.getElementById('payProBtnText');
-    const spin = document.getElementById('payProBtnSpinner');
+function recalcBudget() {
+    const val = Math.max(0, parseFloat(document.getElementById('adBudgetInput')?.value || 0));
+    const fee = Math.round(val * 0.10);
+    const total = Math.round(val + fee);
+    document.getElementById('summaryBudget').textContent = fmtMoney(val);
+    document.getElementById('summaryFee').textContent = fmtMoney(fee);
+    document.getElementById('summaryTotal').textContent = fmtMoney(total);
+}
 
-    // Show spinner
-    if (!campaignId) {
-        if (txt) txt.style.display = 'none';
-        if (spin) spin.style.display = 'inline';
+function showPaymentAlert(msg, isSuccess = false) {
+    const el = document.getElementById('paymentAlert');
+    el.style.borderLeftColor = isSuccess ? '#10B981' : '#EF4444';
+    document.getElementById('paymentAlertMsg').innerHTML =
+        `<i class="bi bi-${isSuccess ? 'check-circle-fill text-success' : 'exclamation-triangle-fill text-danger'} me-2"></i>` + msg;
+    el.style.display = 'block';
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+async function completeSandboxPayment(campaignId) {
+    const amount = Math.max(500, parseFloat(document.getElementById('adBudgetInput')?.value || 5000));
+    const btn = document.getElementById('payInstantBtn');
+    if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Processing Sandbox Payment…'; }
+    try {
+        const res = await fetch('/api/payment/sandbox-complete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF },
+            body: JSON.stringify({ amount, campaign_id: campaignId, csrf_token: CSRF })
+        });
+        const data = await res.json();
+        if (data.success) {
+            showPaymentAlert(`Payment confirmed! Total: ${fmtMoney(data.total_amount)} (Ref: ${data.transaction_ref}). Redirecting to Dashboard…`, true);
+            setTimeout(() => { window.location.href = data.redirect || '/dashboard/'; }, 1200);
+            return;
+        }
+        showPaymentAlert(data.error || 'Payment failed.');
+    } catch (err) {
+        showPaymentAlert('Network error: ' + err.message);
     }
-    if (btn) btn.disabled = true;
-    const alertEl = document.getElementById('paymentAlert');
-    if (alertEl) alertEl.style.display = 'none';
+    if (btn) { btn.disabled = false; btn.innerHTML = '<i class="bi bi-check-circle me-2"></i>Complete Sandbox Payment &amp; Launch'; }
+}
 
-    const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+async function confirmPendingSandbox(tracker, amount, campaignId) {
+    try {
+        const res = await fetch('/api/payment/sandbox-complete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF },
+            body: JSON.stringify({ tracker, amount, campaign_id: campaignId, csrf_token: CSRF })
+        });
+        const data = await res.json();
+        if (data.success) {
+            window.location.reload();
+        } else {
+            showPaymentAlert(data.error || 'Could not confirm payment.');
+        }
+    } catch (e) {
+        showPaymentAlert('Network error.');
+    }
+}
 
+function initHostedPayment(campaignId) {
+    const amount = Math.max(500, parseFloat(document.getElementById('adBudgetInput')?.value || 5000));
+    const btn = document.getElementById('payProBtn');
+    if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Opening SafePay…'; }
     fetch('/api/payment/initiate', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
-        body: JSON.stringify({ plan, amount, campaign_id: campaignId, csrf_token: csrf })
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF },
+        body: JSON.stringify({ plan: 'ads_budget', amount, campaign_id: campaignId, csrf_token: CSRF })
     })
     .then(r => r.json())
     .then(data => {
-        if (txt) txt.style.display = 'inline';
-        if (spin) spin.style.display = 'none';
-        if (btn) btn.disabled = false;
-
+        if (btn) { btn.disabled = false; btn.innerHTML = '<i class="bi bi-box-arrow-up-right me-2"></i>Open SafePay Hosted Checkout'; }
         if (data.success && data.checkout_url) {
-            // Redirect to SafePay hosted checkout
             window.location.href = data.checkout_url;
         } else {
-            showPaymentError('SafePay Error: ' + (data.error || 'Unknown error. Please try again.'));
+            showPaymentAlert('SafePay Error: ' + (data.error || 'Unknown error.'));
         }
     })
     .catch(err => {
-        if (txt) txt.style.display = 'inline';
-        if (spin) spin.style.display = 'none';
-        if (btn) btn.disabled = false;
-        showPaymentError('Connection error. Please check your internet and try again. (' + err.message + ')');
+        if (btn) { btn.disabled = false; btn.innerHTML = '<i class="bi bi-box-arrow-up-right me-2"></i>Open SafePay Hosted Checkout'; }
+        showPaymentAlert('Connection error: ' + err.message);
     });
 }
 
 function verifyPayment(tracker) {
-    const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
     fetch('/api/payment/verify', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
-        body: JSON.stringify({ tracker, csrf_token: csrf })
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF },
+        body: JSON.stringify({ tracker, csrf_token: CSRF })
     })
     .then(r => r.json())
     .then(data => {
         alert(data.message || data.error || 'Payment status checked.');
         if (data.status === 'paid') window.location.reload();
     })
-    .catch(() => showPaymentError('Network error while verifying. Please try again.'));
+    .catch(() => showPaymentAlert('Network error while verifying.'));
 }
 </script>
 {% endblock %}
