@@ -1,15 +1,6 @@
 {
-  "version": 2,
-  "functions": {
-    "api/*.php": { "runtime": "vercel-php@0.7.3" }
-  },
-  "routes": [
-    { "src": "/config/(.*)", "status": 403, "dest": "/api/router.php?__route=index.php" },
-    { "src": "/includes/(.*)", "status": 403, "dest": "/api/router.php?__route=index.php" },
-    { "src": "/database/schema\\.sql", "status": 403, "dest": "/api/router.php?__route=index.php" },
-    { "src": "/assets/(.*)", "dest": "/assets/$1" },
-    { "src": "/api/(ai_strategy|ai_keywords|ai_adcopy|ai_optimize)\\.php", "dest": "/api/$1.php" },
-    { "src": "/(.*\\.php)", "dest": "/api/router.php?__route=$1" },
-    { "src": "/", "dest": "/api/router.php?__route=index.php" }
+  "rewrites": [
+    { "source": "/assets/(.*)", "destination": "/assets/$1" },
+    { "source": "/(.*)", "destination": "/api/index.py" }
   ]
 }

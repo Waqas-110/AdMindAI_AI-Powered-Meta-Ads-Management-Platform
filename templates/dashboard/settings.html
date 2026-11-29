@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row g-4">
+    <!-- Profile Settings -->
+    <div class="col-lg-8">
+        <div class="ds-card mb-4">
+            <div class="ds-card-header">
+                <span class="ds-card-title"><i class="bi bi-person-circle me-2 text-purple"></i>Account Settings</span>
+            </div>
+            <div class="ds-card-body">
+                <form method="POST" action="{{ url_for('dashboard_settings') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="action" value="update_profile">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="ds-label">Full Name</label>
+                            <input type="text" name="full_name" class="form-control" value="{{ current_user.full_name if current_user else '' }}" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="ds-label">Email Address</label>
+                            <input type="email" class="form-control" value="{{ current_user.email if current_user else '' }}" disabled>
+                            <small class="text-muted">Email cannot be changed.</small>
+                        </div>
+                    </div>
+                    <div class="mt-3">
+                        <button type="submit" class="btn-purple d-inline-flex align-items-center px-4 py-2">
+                            <i class="bi bi-save me-2"></i>Save Changes
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Change Password -->
+        <div class="ds-card">
+            <div class="ds-card-header">
+                <span class="ds-card-title"><i class="bi bi-lock-fill me-2 text-purple"></i>Change Password</span>
+            </div>
+            <div class="ds-card-body">
+                <form method="POST" action="{{ url_for('dashboard_settings') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="action" value="change_password">
+                    <div class="row g-3">
+                        <div class="col-md-12">
+                            <label class="ds-label">Current Password</label>
+                            <input type="password" name="current_password" class="form-control" placeholder="Enter current password" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="ds-label">New Password</label>
+                            <input type="password" name="new_password" class="form-control" placeholder="Min 8 characters" required minlength="8">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="ds-label">Confirm New Password</label>
+                            <input type="password" name="confirm_password" class="form-control" placeholder="Repeat new password" required>
+                        </div>
+                    </div>
+                    <div class="mt-3">
+                        <button type="submit" class="btn-purple d-inline-flex align-items-center px-4 py-2">
+                            <i class="bi bi-shield-lock me-2"></i>Update Password
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Account Info Sidebar -->
+    <div class="col-lg-4">
+        <div class="ds-card mb-3">
+            <div class="ds-card-body text-center p-4">
+                <div class="dash-user-avatar mx-auto mb-3" style="width:60px;height:60px;font-size:1.5rem;">
+                    {{ (current_user.full_name[0]|upper) if current_user else 'U' }}
+                </div>
+                <div class="fw-bold mb-1">{{ current_user.full_name if current_user else 'User' }}</div>
+                <div class="text-muted small mb-2">{{ current_user.email if current_user else '' }}</div>
+                <span class="ds-badge {% if current_user and current_user.role == 'admin' %}ds-badge-active{% else %}ds-badge-draft{% endif %}">
+                    {{ (current_user.role|capitalize) if current_user else 'User' }}
+                </span>
+                <div class="mt-3 pt-3 border-top">
+                    <div class="d-flex justify-content-between small mb-1">
+                        <span class="text-muted">Member Since</span>
+                        <span class="fw-semibold">{{ current_user.created_at.strftime('%b %Y') if current_user else '—' }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between small">
+                        <span class="text-muted">Last Login</span>
+                        <span class="fw-semibold">{{ time_ago(current_user.last_login) if current_user and current_user.last_login else 'Just now' }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="ds-card mb-3">
+            <div class="ds-card-body">
+                <div class="fw-bold mb-3 small"><i class="bi bi-plug me-2 text-purple"></i>API Connections</div>
+                <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+                    <span class="small"><i class="bi bi-facebook me-2" style="color:#1877F2;"></i>Meta Ads</span>
+                    <span class="ds-badge ds-badge-demo">Demo Mode</span>
+                </div>
+                <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+                    <span class="small"><i class="bi bi-robot me-2 text-purple"></i>Groq AI</span>
+                    <span class="ds-badge ds-badge-active">Connected</span>
+                </div>
+                <div class="d-flex justify-content-between align-items-center py-2">
+                    <span class="small"><i class="bi bi-credit-card me-2" style="color:#10B981;"></i>SafePay</span>
+                    <span class="ds-badge ds-badge-demo">Sandbox</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="ds-card">
+            <div class="ds-card-body">
+                <div class="fw-bold mb-3 small"><i class="bi bi-exclamation-triangle me-2 text-danger"></i>Danger Zone</div>
+                <p class="text-muted small mb-3">Logout from all sessions or delete your account permanently.</p>
+                <a href="{{ url_for('logout') }}" class="d-block text-center py-2 mb-2" style="background:#FEF2F2;color:#991B1B;border:1px solid #FCA5A5;border-radius:8px;text-decoration:none;font-size:.875rem;font-weight:600;">
+                    <i class="bi bi-box-arrow-right me-2"></i>Sign Out
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

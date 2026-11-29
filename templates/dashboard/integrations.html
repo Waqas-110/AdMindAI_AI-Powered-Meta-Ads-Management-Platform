@@ -1,0 +1,211 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="ds-card mb-4" style="border-left:4px solid #6C47FF;">
+    <div class="ds-card-body d-flex align-items-center justify-content-between flex-wrap gap-3">
+        <div>
+            <div class="fw-bold"><i class="bi bi-plug-fill me-2 text-purple"></i>API &amp; Platform Integrations</div>
+            <div class="small text-muted">Verify live connectivity for Groq LLM, Safepay Sandbox, Meta Graph API v21.0, and Supabase.</div>
+        </div>
+        <span class="ds-badge ds-badge-live">Server-side Keys Protected</span>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Groq AI -->
+    <div class="col-md-6 col-lg-4">
+        <div class="ds-card h-100">
+            <div class="ds-card-header">
+                <span class="ds-card-title"><i class="bi bi-cpu text-purple me-2"></i>Groq LLM AI API</span>
+                <span class="ds-badge {{ 'ds-badge-active' if groq_ok else 'ds-badge-failed' }}" id="badge-groq">
+                    {{ 'Configured' if groq_ok else 'Missing Key' }}
+                </span>
+            </div>
+            <div class="ds-card-body small">
+                <p class="text-muted">Powers AI Chat Assistant, Strategy Generator, Keyword Intelligence, Ad Copy Studio, and Optimization Auditor.</p>
+                <ul class="list-unstyled text-muted mb-3">
+                    <li><strong>Primary Model:</strong> <code>{{ GROQ_MODEL }}</code></li>
+                    <li><strong>Fallback Model:</strong> <code>{{ GROQ_FALLBACK }}</code></li>
+                    <li><strong>Status:</strong> <span id="detail-groq">Ready to test</span></li>
+                </ul>
+                <button class="btn-outline-purple btn-sm w-100 justify-content-center" onclick="testIntegration('groq')">
+                    <i class="bi bi-lightning-charge me-1"></i>Test Groq Connection
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Safepay Sandbox -->
+    <div class="col-md-6 col-lg-4">
+        <div class="ds-card h-100">
+            <div class="ds-card-header">
+                <span class="ds-card-title"><i class="bi bi-credit-card text-success me-2"></i>Safepay Sandbox</span>
+                <span class="ds-badge {{ 'ds-badge-active' if safepay_ok else 'ds-badge-failed' }}" id="badge-safepay">
+                    {{ 'Configured' if safepay_ok else 'Missing Key' }}
+                </span>
+            </div>
+            <div class="ds-card-body small">
+                <p class="text-muted">Handles PKR checkout initialization and server-side payment verification in Sandbox mode.</p>
+                <ul class="list-unstyled text-muted mb-3">
+                    <li><strong>Environment:</strong> <code>sandbox</code></li>
+                    <li><strong>API Base:</strong> <code>sandbox.api.getsafepay.com</code></li>
+                    <li><strong>Status:</strong> <span id="detail-safepay">Ready to test</span></li>
+                </ul>
+                <button class="btn-outline-purple btn-sm w-100 justify-content-center" onclick="testIntegration('safepay')">
+                    <i class="bi bi-lightning-charge me-1"></i>Test Safepay Init
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Meta Marketing API -->
+    <div class="col-md-6 col-lg-4">
+        <div class="ds-card h-100">
+            <div class="ds-card-header">
+                <span class="ds-card-title"><i class="bi bi-meta text-primary me-2"></i>Meta Graph API v21.0</span>
+                {% if meta_conn and meta_conn.status == 'connected' %}
+                <span class="ds-badge ds-badge-active" id="badge-meta">OAuth Connected</span>
+                {% elif meta_oauth_ready %}
+                <span class="ds-badge ds-badge-paused" id="badge-meta">OAuth Ready</span>
+                {% else %}
+                <span class="ds-badge ds-badge-demo" id="badge-meta">Demo Mode</span>
+                {% endif %}
+            </div>
+            <div class="ds-card-body small">
+                <p class="text-muted">Facebook &amp; Instagram Ad Account sync and campaign publishing via Meta OAuth + Graph API v21.0.</p>
+                <ul class="list-unstyled text-muted mb-3">
+                    <li><strong>Ad Account:</strong> <code>{{ meta_conn.account_id if meta_conn and meta_conn.account_id else META_AD_ACCOUNT_ID }}</code></li>
+                    <li><strong>App OAuth:</strong> {{ 'Configured' if meta_oauth_ready else 'Not configured' }}</li>
+                    <li><strong>Status:</strong> <span id="detail-meta">{{ 'Connected via OAuth' if meta_conn and meta_conn.status == 'connected' else 'Click Connect or Verify' }}</span></li>
+                </ul>
+                <div class="d-grid gap-2">
+                    {% if meta_conn and meta_conn.status == 'connected' %}
+                    <form method="POST" action="{{ url_for('meta_oauth_disconnect') }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-outline-danger btn-sm w-100">
+                            <i class="bi bi-x-circle me-1"></i>Disconnect Meta Account
+                        </button>
+                    </form>
+                    {% elif meta_oauth_ready %}
+                    <a href="{{ url_for('meta_oauth_connect') }}" class="btn-purple btn-sm w-100 justify-content-center">
+                        <i class="bi bi-facebook me-1"></i>Connect Meta Account (OAuth)
+                    </a>
+                    <div class="input-group input-group-sm mt-1">
+                        <input type="password" id="metaManualToken" class="form-control" placeholder="Or paste Graph API Token">
+                        <button class="btn btn-outline-secondary" type="button" onclick="connectMetaToken()">Save</button>
+                    </div>
+                    <small class="text-muted" style="font-size:.7rem;">Note: Facebook OAuth requires HTTPS (or <code>http://localhost:5000</code> in Dev mode).</small>
+                    {% endif %}
+                    <button class="btn-outline-purple btn-sm w-100 justify-content-center" onclick="testIntegration('meta')">
+                        <i class="bi bi-lightning-charge me-1"></i>Verify Meta Token
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Supabase -->
+    <div class="col-md-6 col-lg-4">
+        <div class="ds-card h-100">
+            <div class="ds-card-header">
+                <span class="ds-card-title"><i class="bi bi-database text-info me-2"></i>Supabase</span>
+                <span class="ds-badge {{ 'ds-badge-paused' if supabase_url else 'ds-badge-draft' }}">
+                    {{ 'URL Configured' if supabase_url else 'Not Set' }}
+                </span>
+            </div>
+            <div class="ds-card-body small">
+                <p class="text-muted">Optional cloud database &amp; auth backend. Local SQLAlchemy SQLite is currently active.</p>
+                <ul class="list-unstyled text-muted mb-0">
+                    <li><strong>Active DB:</strong> SQLAlchemy (Local SQLite)</li>
+                    <li><strong>Supabase URL:</strong> <code class="text-break">{{ supabase_url or 'Not configured' }}</code></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- Coming Soon: Google & TikTok -->
+    <div class="col-md-6 col-lg-4">
+        <div class="ds-card h-100">
+            <div class="ds-card-header">
+                <span class="ds-card-title"><i class="bi bi-google text-danger me-2"></i>Google Ads API</span>
+                <span class="ds-badge ds-badge-draft">Coming Soon</span>
+            </div>
+            <div class="ds-card-body small text-muted">
+                <p class="mb-0">Search &amp; Display campaigns will be available in a future release.</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6 col-lg-4">
+        <div class="ds-card h-100">
+            <div class="ds-card-header">
+                <span class="ds-card-title"><i class="bi bi-tiktok text-dark me-2"></i>TikTok Ads API</span>
+                <span class="ds-badge ds-badge-draft">Coming Soon</span>
+            </div>
+            <div class="ds-card-body small text-muted">
+                <p class="mb-0">Short-form video ad management will be available in a future release.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Coming Soon: AI Image & Video Generation -->
+    <div class="col-md-6 col-lg-4">
+        <div class="ds-card h-100">
+            <div class="ds-card-header">
+                <span class="ds-card-title"><i class="bi bi-image text-purple me-2"></i>AI Image &amp; Video Studio</span>
+                <span class="ds-badge ds-badge-draft">Coming Soon</span>
+            </div>
+            <div class="ds-card-body small text-muted">
+                <p class="mb-0">Automated AI ad image and video creative generation will be available in a future release. You can still upload your own creatives.</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function testIntegration(service) {
+    const badge = document.getElementById('badge-' + service);
+    const detail = document.getElementById('detail-' + service);
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+    detail.textContent = 'Testing...';
+    try {
+        const res = await fetch('/api/integrations/verify', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+            body: JSON.stringify({ service, csrf_token: csrf })
+        });
+        const data = await res.json();
+        if (data.connected) {
+            badge.className = 'ds-badge ds-badge-active';
+            badge.textContent = 'Connected';
+            detail.innerHTML = '<span class="text-success fw-semibold">✓ ' + (data.detail || 'OK') + '</span>';
+        } else {
+            badge.className = 'ds-badge ds-badge-failed';
+            badge.textContent = 'Invalid / Error';
+            detail.innerHTML = '<span class="text-danger">✗ ' + (data.detail || data.error || 'Failed') + '</span>';
+        }
+    } catch (e) {
+        detail.textContent = 'Network error';
+    }
+}
+
+async function connectMetaToken() {
+    const token = document.getElementById('metaManualToken')?.value.trim();
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+    if (!token) { alert('Please paste a Meta Access Token first.'); return; }
+    const res = await fetch('/api/meta/connect-token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+        body: JSON.stringify({ access_token: token, csrf_token: csrf })
+    });
+    const data = await res.json();
+    if (data.success) {
+        alert('Connected! Ad Account: ' + data.account_id);
+        window.location.reload();
+    } else {
+        alert('Error: ' + (data.error || 'Failed to verify token'));
+    }
+}
+</script>
+{% endblock %}

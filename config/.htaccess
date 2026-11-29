@@ -1,3 +1,0 @@
-# Block all direct HTTP access to /config/
-Order allow,deny
-Deny from all

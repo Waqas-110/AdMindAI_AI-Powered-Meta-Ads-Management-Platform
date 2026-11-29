@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row g-4 mb-4">
+    <div class="col-lg-5">
+        <div class="am-card">
+            <div class="am-card-header">
+                <span class="am-card-title">{{ 'Edit Campaign' if editing else 'Create New Campaign' }}</span>
+                <span class="am-demo-badge">Local / Demo Mode</span>
+            </div>
+            <div class="am-card-body">
+                <form method="POST">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="action" value="save_campaign">
+                    {% if editing %}
+                        <input type="hidden" name="id" value="{{ editing.id }}">
+                    {% endif %}
+
+                    <div class="mb-3">
+                        <label class="am-form-label">Campaign Name *</label>
+                        <input type="text" name="name" class="form-control" required
+                               value="{{ editing.name if editing else '' }}" placeholder="e.g., Summer Lead Gen 2026">
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="am-form-label">Business</label>
+                            <select name="business_id" class="form-select">
+                                <option value="">-- Select --</option>
+                                {% for b in businesses %}
+                                    <option value="{{ b.id }}" {{ 'selected' if editing and editing.business_id == b.id else '' }}>
+                                        {{ b.business_name }}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="am-form-label">Platform</label>
+                            <select name="platform" class="form-select">
+                                {% for val, lbl in [('meta', 'Meta Ads'), ('google', 'Google Ads'), ('tiktok', 'TikTok Ads')] %}
+                                    <option value="{{ val }}" {{ 'selected' if (editing and editing.platform == val) or (not editing and val == 'meta') else '' }}>{{ lbl }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-4">
+                            <label class="am-form-label">Objective</label>
+                            <select name="objective" class="form-select">
+                                {% for val, lbl in [('awareness', 'Awareness'), ('traffic', 'Traffic'), ('leads', 'Leads'), ('sales', 'Sales')] %}
+                                    <option value="{{ val }}" {{ 'selected' if (editing and editing.objective == val) or (not editing and val == 'leads') else '' }}>{{ lbl }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-4">
+                            <label class="am-form-label">Budget (PKR)</label>
+                            <input type="number" step="100" min="0" name="budget" class="form-control"
+                                   value="{{ editing.budget if editing else 25000 }}">
+                        </div>
+                        <div class="col-4">
+                            <label class="am-form-label">Status</label>
+                            <select name="status" class="form-select">
+                                {% for st in ['draft', 'active', 'paused', 'completed'] %}
+                                    <option value="{{ st }}" {{ 'selected' if (editing and editing.status == st) or (not editing and st == 'active') else '' }}>{{ st|capitalize }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="am-form-label">Ad Copy / Notes</label>
+                        <textarea name="notes" rows="2" class="form-control" placeholder="Campaign notes or primary ad copy...">{{ editing.notes or '' if editing else '' }}</textarea>
+                    </div>
+                    <button type="submit" class="btn btn-purple w-100">
+                        <i class="bi bi-save me-2"></i>{{ 'Update Campaign' if editing else 'Save Campaign' }}
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="am-card mb-4">
+            <div class="am-card-header"><span class="am-card-title">Add Ad Set to Campaign</span></div>
+            <div class="am-card-body">
+                {% if not campaigns %}
+                    <p class="text-muted small mb-0">Create a campaign first to configure Ad Sets, target audiences, and placements.</p>
+                {% else %}
+                <form method="POST" class="row g-2">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="action" value="save_adset">
+                    <div class="col-md-4">
+                        <select name="campaign_id" class="form-select" required>
+                            {% for c in campaigns %}
+                                <option value="{{ c.id }}">{{ c.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <input type="text" name="adset_name" class="form-control" placeholder="Ad Set Name" required>
+                    </div>
+                    <div class="col-md-4">
+                        <input type="number" name="daily_budget" class="form-control" placeholder="Daily Budget" value="1500">
+                    </div>
+                    <div class="col-md-6">
+                        <input type="text" name="audience" class="form-control" placeholder="Target Audience (e.g. Age 25-45, Lahore)">
+                    </div>
+                    <div class="col-md-4">
+                        <input type="text" name="placement" class="form-control" placeholder="Placements (Feed, Reels)" value="Instagram & FB Feed">
+                    </div>
+                    <div class="col-md-2">
+                        <button type="submit" class="btn btn-outline-purple w-100">Add</button>
+                    </div>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="am-card">
+            <div class="am-card-header"><span class="am-card-title">Your Campaigns ({{ campaigns|length }})</span></div>
+            <div class="table-responsive">
+                <table class="am-table">
+                    <thead>
+                        <tr><th>Name</th><th>Platform</th><th>Budget</th><th>Status</th><th>Actions</th></tr>
+                    </thead>
+                    <tbody>
+                        {% if not campaigns %}
+                        <tr><td colspan="5" class="text-center text-muted py-4">No campaigns created yet.</td></tr>
+                        {% else %}
+                        {% for c in campaigns %}
+                        <tr>
+                            <td>
+                                <div class="fw-semibold">{{ c.name }}</div>
+                                <div class="small text-muted">{{ c.business_name or 'No business linked' }} &bull; {{ c.objective|capitalize }}</div>
+                            </td>
+                            <td class="text-uppercase small fw-bold">{{ c.platform }}</td>
+                            <td>{{ format_money(c.budget) }}</td>
+                            <td><span class="am-badge-status am-status-{{ c.status }}">{{ c.status|capitalize }}</span></td>
+                            <td>
+                                <a href="?edit={{ c.id }}" class="btn btn-sm btn-outline-purple"><i class="bi bi-pencil"></i></a>
+                                <form method="POST" class="d-inline" onsubmit="return confirm('Delete this campaign?');">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <input type="hidden" name="action" value="delete_campaign">
+                                    <input type="hidden" name="id" value="{{ c.id }}">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if ad_sets %}
+<div class="am-card">
+    <div class="am-card-header"><span class="am-card-title">Configured Ad Sets ({{ ad_sets|length }})</span></div>
+    <div class="table-responsive">
+        <table class="am-table">
+            <thead><tr><th>Ad Set</th><th>Campaign</th><th>Target Audience</th><th>Placement</th><th>Daily Budget</th></tr></thead>
+            <tbody>
+                {% for as in ad_sets %}
+                <tr>
+                    <td class="fw-semibold">{{ as.name }}</td>
+                    <td>{{ as.campaign_name }}</td>
+                    <td class="small">{{ as.audience }}</td>
+                    <td class="small">{{ as.placement }}</td>
+                    <td>{{ format_money(as.daily_budget) }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

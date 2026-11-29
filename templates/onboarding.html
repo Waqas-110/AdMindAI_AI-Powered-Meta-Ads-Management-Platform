@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>AdMindAI – Setup Your First Campaign</title>
+    <link rel="icon" href="{{ url_for('static', filename='img/favicon.svg') }}" type="image/svg+xml">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --purple: #6C47FF;
+            --purple-light: #A855F7;
+            --purple-bg: rgba(108,71,255,0.08);
+        }
+        * { box-sizing: border-box; }
+        body {
+            background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+            min-height: 100vh;
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            color: #fff;
+        }
+        .wizard-container {
+            max-width: 760px;
+            margin: 0 auto;
+            padding: 20px 16px 60px;
+        }
+        /* Top bar */
+        .wizard-topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 18px 0 28px;
+        }
+        .brand-logo { font-size: 1.3rem; font-weight: 700; color: #fff; text-decoration: none; }
+        .brand-logo span { color: var(--purple-light); }
+        /* Progress */
+        .progress-track {
+            display: flex;
+            align-items: center;
+            gap: 0;
+            margin-bottom: 36px;
+        }
+        .progress-step {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            flex: 1;
+            position: relative;
+        }
+        .progress-step:not(:last-child)::after {
+            content: '';
+            position: absolute;
+            top: 18px;
+            left: 50%;
+            width: 100%;
+            height: 2px;
+            background: rgba(255,255,255,0.15);
+            z-index: 0;
+        }
+        .progress-step.done::after, .progress-step.active::after { background: var(--purple); }
+        .step-bubble {
+            width: 36px; height: 36px;
+            border-radius: 50%;
+            border: 2px solid rgba(255,255,255,0.2);
+            background: rgba(255,255,255,0.05);
+            display: flex; align-items: center; justify-content: center;
+            font-size: .8rem; font-weight: 700;
+            position: relative; z-index: 1;
+            transition: all .3s;
+        }
+        .progress-step.done .step-bubble {
+            background: var(--purple); border-color: var(--purple); color: #fff;
+        }
+        .progress-step.active .step-bubble {
+            background: var(--purple-light); border-color: var(--purple-light);
+            box-shadow: 0 0 16px rgba(168,85,247,.5);
+        }
+        .step-label { font-size: .68rem; margin-top: 6px; opacity: .6; text-align: center; }
+        .progress-step.active .step-label, .progress-step.done .step-label { opacity: 1; }
+
+        /* Card / Panel */
+        .wizard-panel {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 20px;
+            padding: 36px 40px;
+            backdrop-filter: blur(12px);
+        }
+        @media(max-width:576px){ .wizard-panel { padding: 24px 18px; } }
+
+        /* Chat bubbles */
+        .chat-wrap { max-height: 320px; overflow-y: auto; padding: 4px 0 16px; }
+        .chat-bubble { display: flex; gap: 10px; margin-bottom: 14px; animation: fadeUp .4s ease; }
+        .chat-bubble.bot { align-items: flex-start; }
+        .chat-bubble.user { align-items: flex-end; flex-direction: row-reverse; }
+        .bot-avatar {
+            width: 36px; height: 36px; border-radius: 50%;
+            background: linear-gradient(135deg, var(--purple), var(--purple-light));
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1rem; flex-shrink: 0;
+        }
+        .bubble-text {
+            max-width: 80%;
+            padding: 12px 16px;
+            border-radius: 16px;
+            font-size: .9rem;
+            line-height: 1.5;
+        }
+        .bot .bubble-text {
+            background: rgba(255,255,255,0.1);
+            border-bottom-left-radius: 4px;
+        }
+        .user .bubble-text {
+            background: linear-gradient(135deg, var(--purple), var(--purple-light));
+            border-bottom-right-radius: 4px;
+        }
+        @keyframes fadeUp { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+
+        /* Form controls */
+        .form-control, .form-select {
+            background: rgba(255,255,255,0.08) !important;
+            border: 1px solid rgba(255,255,255,0.15) !important;
+            color: #fff !important;
+            border-radius: 10px;
+        }
+        .form-control::placeholder { color: rgba(255,255,255,0.4); }
+        .form-control:focus, .form-select:focus {
+            border-color: var(--purple) !important;
+            box-shadow: 0 0 0 3px rgba(108,71,255,.25) !important;
+            background: rgba(255,255,255,0.12) !important;
+        }
+        .form-select option { background: #24243e; color: #fff; }
+
+        /* Chip selects */
+        .chip-group { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+        .chip {
+            padding: 8px 20px; border-radius: 50px;
+            border: 2px solid rgba(255,255,255,0.2);
+            background: transparent; color: rgba(255,255,255,0.7);
+            cursor: pointer; font-size: .85rem; transition: all .2s;
+        }
+        .chip:hover { border-color: var(--purple-light); color: #fff; }
+        .chip.selected { border-color: var(--purple); background: var(--purple); color: #fff; }
+
+        /* Buttons */
+        .btn-purple {
+            background: linear-gradient(135deg, var(--purple), var(--purple-light));
+            color: #fff; border: none; border-radius: 10px;
+            padding: 12px 28px; font-weight: 600; font-size: .95rem;
+            transition: opacity .2s, transform .15s;
+        }
+        .btn-purple:hover { opacity: .9; color: #fff; transform: translateY(-1px); }
+        .btn-purple:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+        .btn-outline-light-custom {
+            background: transparent; color: rgba(255,255,255,0.6);
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 10px; padding: 10px 24px; font-size: .9rem;
+        }
+
+        /* Strategy report */
+        .strategy-box {
+            background: rgba(255,255,255,0.06);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 14px; padding: 20px;
+        }
+        .strategy-label {
+            font-size: .72rem; letter-spacing: .08em; text-transform: uppercase;
+            color: var(--purple-light); font-weight: 700; margin-bottom: 6px;
+        }
+        .keyword-chip {
+            display: inline-block;
+            padding: 4px 12px; border-radius: 50px;
+            background: rgba(108,71,255,.2); border: 1px solid rgba(108,71,255,.4);
+            font-size: .78rem; color: var(--purple-light); margin: 3px;
+        }
+        textarea.form-control { resize: vertical; }
+
+        /* Payment summary */
+        .bill-row {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.08);
+        }
+        .bill-row:last-child { border-bottom: none; font-weight: 700; font-size: 1.1rem; }
+        .bill-label { color: rgba(255,255,255,0.7); }
+        .bill-amount { color: #fff; font-weight: 600; }
+        .bill-total .bill-amount { color: var(--purple-light); font-size: 1.2rem; }
+
+        /* Upload area */
+        .upload-zone {
+            border: 2px dashed rgba(108,71,255,.4);
+            border-radius: 14px; padding: 40px 20px;
+            text-align: center; cursor: pointer;
+            transition: border-color .2s, background .2s;
+        }
+        .upload-zone:hover { border-color: var(--purple-light); background: rgba(108,71,255,.08); }
+        .upload-zone i { font-size: 2.5rem; color: var(--purple-light); margin-bottom: 10px; }
+
+        /* Loading spinner */
+        .ai-loading {
+            display: flex; flex-direction: column; align-items: center; padding: 40px;
+        }
+        .spinner-ring {
+            width: 60px; height: 60px; border-radius: 50%;
+            border: 4px solid rgba(108,71,255,.2);
+            border-top-color: var(--purple-light);
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* Success */
+        .success-anim { text-align: center; padding: 40px 20px; }
+        .success-icon {
+            font-size: 5rem; margin-bottom: 20px;
+            animation: popIn .5s cubic-bezier(.175,.885,.32,1.275);
+        }
+        @keyframes popIn { from { transform: scale(0); opacity:0; } to { transform: scale(1); opacity:1; } }
+
+        /* Platform toggle */
+        .platform-btn {
+            padding: 10px 22px; border-radius: 10px;
+            border: 2px solid rgba(255,255,255,0.15);
+            background: transparent; color: rgba(255,255,255,0.6);
+            cursor: pointer; font-size: .85rem; transition: all .2s;
+            display: flex; align-items: center; gap: 8px;
+        }
+        .platform-btn.selected {
+            border-color: var(--purple); background: rgba(108,71,255,.2); color: #fff;
+        }
+
+        /* Steps hidden by default */
+        .wizard-step { display: none; }
+        .wizard-step.active { display: block; }
+
+        /* Alert demo */
+        .demo-alert {
+            background: rgba(255,193,7,.12); border: 1px solid rgba(255,193,7,.3);
+            color: #ffc107; border-radius: 10px; padding: 10px 16px; font-size: .82rem;
+            display: flex; align-items: center; gap: 8px;
+        }
+        .preview-thumb {
+            max-width: 200px; max-height: 160px; border-radius: 10px;
+            object-fit: cover; border: 2px solid rgba(108,71,255,.4);
+        }
+        .safepay-badge {
+            background: rgba(37,211,102,.12); border: 1px solid rgba(37,211,102,.3);
+            color: #25d366; border-radius: 8px; padding: 6px 14px;
+            font-size: .78rem; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="wizard-container">
+
+    <!-- Top bar -->
+    <div class="wizard-topbar">
+        <a href="{{ url_for('index') }}" class="brand-logo">AdMind<span>AI</span></a>
+        <div class="demo-alert">
+            <i class="bi bi-info-circle-fill"></i> Demo Mode – No real payments
+        </div>
+    </div>
+
+    <!-- Progress bar -->
+    <div class="progress-track" id="progressTrack">
+        <div class="progress-step active" id="pstep1">
+            <div class="step-bubble">1</div>
+            <div class="step-label">Business</div>
+        </div>
+        <div class="progress-step" id="pstep2">
+            <div class="step-bubble">2</div>
+            <div class="step-label">AI Strategy</div>
+        </div>
+        <div class="progress-step" id="pstep3">
+            <div class="step-bubble">3</div>
+            <div class="step-label">Media</div>
+        </div>
+        <div class="progress-step" id="pstep4">
+            <div class="step-bubble">4</div>
+            <div class="step-label">Payment</div>
+        </div>
+        <div class="progress-step" id="pstep5">
+            <div class="step-bubble"><i class="bi bi-check2"></i></div>
+            <div class="step-label">Live!</div>
+        </div>
+    </div>
+
+    <!-- ───────── STEP 1: Business Interview ───────── -->
+    <div class="wizard-step active" id="step1">
+        <div class="wizard-panel">
+            <h4 class="fw-bold mb-1">Business Interview</h4>
+            <p class="text-white-50 mb-3" style="font-size:.9rem">Mujhe apne business ke baare mein batayein</p>
+
+            <div class="chat-wrap" id="chatWrap">
+                <div class="chat-bubble bot">
+                    <div class="bot-avatar">🤖</div>
+                    <div class="bubble-text">
+                        Assalam-o-Alaikum! Main <strong>AdminAI</strong> hoon, aapka personal marketing assistant.<br>
+                        Apni pehli campaign set karne ke liye, mujhe apne business ke baare mein batayein! 🚀
+                    </div>
+                </div>
+                <div class="chat-bubble bot">
+                    <div class="bot-avatar">🤖</div>
+                    <div class="bubble-text">Aapke <strong>business ka naam</strong> kya hai?</div>
+                </div>
+            </div>
+
+            <div id="q1" class="mb-3">
+                <label class="form-label text-white-50 small">Business Name</label>
+                <input type="text" class="form-control" id="bizName" placeholder="e.g., Grovance Digital">
+                <button class="btn btn-purple mt-2 w-100" onclick="nextQuestion(1)">
+                    <i class="bi bi-arrow-right me-1"></i> Aage
+                </button>
+            </div>
+
+            <div id="q2" style="display:none" class="mb-3">
+                <label class="form-label text-white-50 small">Aap kya bechte hain?</label>
+                <input type="text" class="form-control" id="bizProduct" placeholder="e.g., Web Development, Clothing, Food">
+                <button class="btn btn-purple mt-2 w-100" onclick="nextQuestion(2)">
+                    <i class="bi bi-arrow-right me-1"></i> Aage
+                </button>
+            </div>
+
+            <div id="q3" style="display:none" class="mb-3">
+                <label class="form-label text-white-50 small">Aapka main maqsad kya hai?</label>
+                <div class="chip-group" id="goalChips">
+                    <div class="chip" onclick="selectGoal(this, 'Sales Badhana')">💰 Sales Badhana</div>
+                    <div class="chip" onclick="selectGoal(this, 'Website Traffic')">🌐 Website Traffic</div>
+                    <div class="chip" onclick="selectGoal(this, 'Brand Awareness')">📣 Brand Awareness</div>
+                    <div class="chip" onclick="selectGoal(this, 'Lead Generation')">🎯 Lead Generation</div>
+                </div>
+                <input type="hidden" id="bizGoal">
+                <div id="goalError" class="text-warning small mt-2" style="display:none">
+                    Please ek maqsad select karein
+                </div>
+                <button class="btn btn-purple mt-3 w-100" onclick="nextQuestion(3)">
+                    <i class="bi bi-arrow-right me-1"></i> Aage
+                </button>
+            </div>
+
+            <div id="q4" style="display:none" class="mb-3">
+                <label class="form-label text-white-50 small">Monthly Ad Budget (PKR)</label>
+                <input type="number" class="form-control" id="bizBudget" placeholder="e.g., 15000" min="500">
+                <small class="text-white-50">Minimum PKR 500. Yeh amount Meta/Facebook ko jayega.</small>
+                <button class="btn btn-purple mt-2 w-100" onclick="startAIGeneration()">
+                    <i class="bi bi-stars me-1"></i> AI Strategy Generate Karein
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ───────── STEP 2: AI Strategy Report ───────── -->
+    <div class="wizard-step" id="step2">
+        <div class="wizard-panel">
+
+            <!-- Loading state -->
+            <div id="aiLoading" class="ai-loading">
+                <div class="spinner-ring mb-3"></div>
+                <h5 class="fw-semibold">AI Strategy Tayyar ho rahi hai...</h5>
+                <p class="text-white-50 small mb-0">Groq AI aapka business analyze kar rahi hai</p>
+                <div id="loadingDots" class="mt-2 text-purple-light">
+                    <span class="dot">.</span><span class="dot">.</span><span class="dot">.</span>
+                </div>
+            </div>
+
+            <!-- Report -->
+            <div id="strategyReport" style="display:none">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <div>
+                        <h4 class="fw-bold mb-1">🎯 Campaign Strategy Report</h4>
+                        <p class="text-white-50 small mb-0">AI ne yeh strategy tayyar ki hai aapke business ke liye</p>
+                    </div>
+                    <span class="badge" style="background:rgba(108,71,255,.3);color:var(--purple-light);padding:8px 14px;border-radius:8px;font-size:.75rem;">AI Generated</span>
+                </div>
+
+                <!-- Ad Copy -->
+                <div class="strategy-box mb-3">
+                    <div class="strategy-label"><i class="bi bi-megaphone me-1"></i>Ad Copy</div>
+                    <div class="mb-2">
+                        <label class="text-white-50 small mb-1">Headline</label>
+                        <input type="text" class="form-control" id="adHeadline">
+                    </div>
+                    <div class="mb-2">
+                        <label class="text-white-50 small mb-1">Primary Text</label>
+                        <textarea class="form-control" id="adPrimaryText" rows="2"></textarea>
+                    </div>
+                    <div class="mb-2">
+                        <label class="text-white-50 small mb-1">Description</label>
+                        <textarea class="form-control" id="adDescription" rows="2"></textarea>
+                    </div>
+                    <div>
+                        <label class="text-white-50 small mb-1">Call to Action</label>
+                        <input type="text" class="form-control" id="adCta">
+                    </div>
+                </div>
+
+                <!-- Keywords & Hashtags -->
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <div class="strategy-box h-100">
+                            <div class="strategy-label"><i class="bi bi-search me-1"></i>Keywords</div>
+                            <div id="keywordsList"></div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="strategy-box h-100">
+                            <div class="strategy-label"><i class="bi bi-hash me-1"></i>Hashtags</div>
+                            <div id="hashtagsList"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Audience -->
+                <div class="strategy-box mb-4">
+                    <div class="strategy-label"><i class="bi bi-people me-1"></i>Target Audience</div>
+                    <p class="mb-0 small" id="audienceSummary"></p>
+                </div>
+
+                <div class="d-flex gap-3 flex-wrap">
+                    <button class="btn-outline-light-custom btn" onclick="regenerateAdCopy()">
+                        <i class="bi bi-arrow-clockwise me-1"></i> Ad Copy Dobara Likhwayein
+                    </button>
+                    <button class="btn btn-purple" onclick="goToStep(3)">
+                        Theek Hai, Aage Chalein <i class="bi bi-arrow-right ms-1"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ───────── STEP 3: Media Upload ───────── -->
+    <div class="wizard-step" id="step3">
+        <div class="wizard-panel">
+            <h4 class="fw-bold mb-1">📸 Ad Visuals</h4>
+            <p class="text-white-50 mb-4" style="font-size:.9rem">Apne product ki achi tasveer ya video upload karein</p>
+
+            <div class="upload-zone mb-3" id="uploadZone" onclick="document.getElementById('mediaFile').click()">
+                <div id="uploadDefault">
+                    <i class="bi bi-cloud-arrow-up d-block"></i>
+                    <p class="mb-1 fw-semibold">Click karein ya drag & drop</p>
+                    <small class="text-white-50">JPG, PNG, MP4 — Max 10MB</small>
+                </div>
+                <div id="uploadPreview" style="display:none">
+                    <img id="previewImg" class="preview-thumb" alt="Preview">
+                    <p class="mt-2 small text-white-50" id="previewFilename"></p>
+                </div>
+            </div>
+            <input type="file" id="mediaFile" accept="image/*,video/*" class="d-none" onchange="handleFileSelect(this)">
+
+            <div class="mb-4">
+                <label class="form-label text-white-50 small mb-2">Platform Select Karein</label>
+                <div class="d-flex gap-2 flex-wrap">
+                    <div class="platform-btn selected" id="plt-both" onclick="selectPlatform('both')">
+                        <i class="bi bi-collection"></i> Facebook + Instagram
+                    </div>
+                    <div class="platform-btn" id="plt-facebook" onclick="selectPlatform('facebook')">
+                        <i class="bi bi-facebook"></i> Facebook Only
+                    </div>
+                    <div class="platform-btn" id="plt-instagram" onclick="selectPlatform('instagram')">
+                        <i class="bi bi-instagram"></i> Instagram Only
+                    </div>
+                </div>
+                <input type="hidden" id="selectedPlatform" value="both">
+            </div>
+
+            <div class="d-flex gap-3">
+                <button class="btn-outline-light-custom btn" onclick="goToStep(2)">
+                    <i class="bi bi-arrow-left me-1"></i> Wapas
+                </button>
+                <button class="btn btn-purple" onclick="goToStep(4)">
+                    Continue <i class="bi bi-arrow-right ms-1"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ───────── STEP 4: Payment ───────── -->
+    <div class="wizard-step" id="step4">
+        <div class="wizard-panel">
+            <h4 class="fw-bold mb-1">💳 Payment Summary</h4>
+            <p class="text-white-50 mb-4" style="font-size:.9rem">Apni campaign launch karne ke liye payment complete karein</p>
+
+            <div class="strategy-box mb-4">
+                <div class="strategy-label"><i class="bi bi-receipt me-1"></i>Bill Summary</div>
+                <div class="bill-row">
+                    <span class="bill-label">📢 Ad Budget (Meta ko jayega)</span>
+                    <span class="bill-amount" id="billAdBudget">PKR 0</span>
+                </div>
+                <div class="bill-row">
+                    <span class="bill-label">⚡ AdminAI Platform Fee (10%)</span>
+                    <span class="bill-amount" id="billPlatformFee">PKR 0</span>
+                </div>
+                <div class="bill-row bill-total">
+                    <span class="bill-label">💰 Total</span>
+                    <span class="bill-amount" id="billTotal">PKR 0</span>
+                </div>
+            </div>
+
+            <div class="demo-alert mb-4">
+                <i class="bi bi-shield-check"></i>
+                <div>
+                    <strong>Sandbox Mode</strong> – Yeh demo payment hai. Koi real paise nahi katenge.<br>
+                    Test Card: <code>4111 1111 1111 1111</code> | Exp: <code>12/26</code> | CVV: <code>123</code>
+                </div>
+            </div>
+
+            <!-- Safepay sandbox form -->
+            <div class="strategy-box mb-4">
+                <div class="strategy-label mb-3"><i class="bi bi-credit-card me-1"></i>Card Details</div>
+                <div class="row g-3">
+                    <div class="col-12">
+                        <input type="text" class="form-control" id="cardNumber" placeholder="Card Number (e.g. 4111 1111 1111 1111)"
+                               maxlength="19" oninput="formatCardNumber(this)">
+                    </div>
+                    <div class="col-6">
+                        <input type="text" class="form-control" id="cardExpiry" placeholder="MM/YY" maxlength="5"
+                               oninput="formatExpiry(this)">
+                    </div>
+                    <div class="col-6">
+                        <input type="text" class="form-control" id="cardCvv" placeholder="CVV" maxlength="3">
+                    </div>
+                    <div class="col-12">
+                        <input type="text" class="form-control" id="cardName" placeholder="Cardholder Name">
+                    </div>
+                </div>
+            </div>
+
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div class="safepay-badge">
+                    <i class="bi bi-shield-fill-check"></i> Safepay Sandbox
+                </div>
+                <small class="text-white-50">256-bit SSL encryption</small>
+            </div>
+
+            <div class="d-flex gap-3">
+                <button class="btn-outline-light-custom btn" onclick="goToStep(3)">
+                    <i class="bi bi-arrow-left me-1"></i> Wapas
+                </button>
+                <button class="btn btn-purple flex-grow-1" id="payBtn" onclick="processPayment()">
+                    <i class="bi bi-lock-fill me-1"></i> Pay Now via Safepay
+                </button>
+            </div>
+
+            <div id="payError" class="text-warning small mt-3" style="display:none"></div>
+        </div>
+    </div>
+
+    <!-- ───────── STEP 5: Success ───────── -->
+    <div class="wizard-step" id="step5">
+        <div class="wizard-panel">
+            <div class="success-anim">
+                <div class="success-icon">🎉</div>
+                <h3 class="fw-bold mb-2">Ad is Live!</h3>
+                <p class="text-white-50 mb-4">
+                    Mubarak ho! Aapki campaign successfully launch ho gayi hai.<br>
+                    AI 24/7 aapki ad monitor karti rahegi.
+                </p>
+                <div class="d-flex gap-3 justify-content-center flex-wrap">
+                    <div style="background:rgba(255,255,255,.07);border-radius:12px;padding:16px 24px;min-width:120px;text-align:center;">
+                        <div style="font-size:1.6rem;font-weight:700;color:var(--purple-light)" id="successReach">0</div>
+                        <div class="text-white-50 small">Est. Reach</div>
+                    </div>
+                    <div style="background:rgba(255,255,255,.07);border-radius:12px;padding:16px 24px;min-width:120px;text-align:center;">
+                        <div style="font-size:1.6rem;font-weight:700;color:var(--purple-light)" id="successBudget">PKR 0</div>
+                        <div class="text-white-50 small">Ad Budget</div>
+                    </div>
+                    <div style="background:rgba(255,255,255,.07);border-radius:12px;padding:16px 24px;min-width:120px;text-align:center;">
+                        <div style="font-size:1.6rem;font-weight:700;color:#25d366">LIVE</div>
+                        <div class="text-white-50 small">Status</div>
+                    </div>
+                </div>
+                <p class="text-white-50 small mt-4 mb-0">Dashboard par redirect ho raha hai...</p>
+                <div class="spinner-border spinner-border-sm text-purple mt-2" role="status"></div>
+            </div>
+        </div>
+    </div>
+
+</div><!-- /wizard-container -->
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+// ─── State ───────────────────────────────────────────────────────────────────
+const state = {
+    businessName: '',
+    product: '',
+    goal: '',
+    budget: 0,
+    adCopy: {},
+    keywords: [],
+    hashtags: [],
+    audience: '',
+    mediaFile: null,
+    platform: 'both',
+    currentStep: 1,
+    strategyData: null,
+};
+
+// ─── CSRF ─────────────────────────────────────────────────────────────────────
+function getCsrf() {
+    return document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+}
+
+// ─── Step navigation ──────────────────────────────────────────────────────────
+function goToStep(n) {
+    document.querySelectorAll('.wizard-step').forEach(el => el.classList.remove('active'));
+    document.getElementById('step' + n).classList.add('active');
+    for (let i = 1; i <= 5; i++) {
+        const ps = document.getElementById('pstep' + i);
+        ps.classList.remove('active', 'done');
+        if (i < n) ps.classList.add('done');
+        if (i === n) ps.classList.add('active');
+    }
+    state.currentStep = n;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// ─── Step 1: Chat wizard ──────────────────────────────────────────────────────
+function addChatBubble(text, type = 'bot') {
+    const wrap = document.getElementById('chatWrap');
+    const div = document.createElement('div');
+    div.className = `chat-bubble ${type}`;
+    if (type === 'bot') {
+        div.innerHTML = `<div class="bot-avatar">🤖</div><div class="bubble-text">${text}</div>`;
+    } else {
+        div.innerHTML = `<div class="bubble-text">${text}</div>`;
+    }
+    wrap.appendChild(div);
+    wrap.scrollTop = wrap.scrollHeight;
+}
+
+function nextQuestion(q) {
+    if (q === 1) {
+        const val = document.getElementById('bizName').value.trim();
+        if (!val) { alert('Business naam likhen please!'); return; }
+        state.businessName = val;
+        addChatBubble(val, 'user');
+        document.getElementById('q1').style.display = 'none';
+        addChatBubble(`Bohat acha! <strong>${val}</strong>. Ab mujhe batayein — aap kya bechte hain? (Product ya Service)`);
+        document.getElementById('q2').style.display = 'block';
+    } else if (q === 2) {
+        const val = document.getElementById('bizProduct').value.trim();
+        if (!val) { alert('Product / Service ka naam likhen!'); return; }
+        state.product = val;
+        addChatBubble(val, 'user');
+        document.getElementById('q2').style.display = 'none';
+        addChatBubble(`Zaroor! <strong>${val}</strong> ke liye hum ek kamaal campaign banayenge. Aapka <strong>main maqsad</strong> kya hai?`);
+        document.getElementById('q3').style.display = 'block';
+    } else if (q === 3) {
+        const goal = document.getElementById('bizGoal').value;
+        if (!goal) { document.getElementById('goalError').style.display = 'block'; return; }
+        document.getElementById('goalError').style.display = 'none';
+        state.goal = goal;
+        addChatBubble(goal, 'user');
+        document.getElementById('q3').style.display = 'none';
+        addChatBubble(`Sahi choice! "${goal}" ke liye AI strategy tayyar karunga. Aakhir mein — aapka <strong>monthly ad budget</strong> kya hai?`);
+        document.getElementById('q4').style.display = 'block';
+    }
+}
+
+function selectGoal(el, goal) {
+    document.querySelectorAll('#goalChips .chip').forEach(c => c.classList.remove('selected'));
+    el.classList.add('selected');
+    document.getElementById('bizGoal').value = goal;
+}
+
+async function startAIGeneration() {
+    const budget = parseFloat(document.getElementById('bizBudget').value);
+    if (!budget || budget < 500) { alert('Please valid budget enter karein (minimum PKR 500)'); return; }
+    state.budget = budget;
+    addChatBubble(`PKR ${budget.toLocaleString()} budget — Perfect!`, 'user');
+
+    goToStep(2);
+
+    // Update bill
+    const fee = Math.round(budget * 0.1);
+    document.getElementById('billAdBudget').textContent = `PKR ${budget.toLocaleString()}`;
+    document.getElementById('billPlatformFee').textContent = `PKR ${fee.toLocaleString()}`;
+    document.getElementById('billTotal').textContent = `PKR ${(budget + fee).toLocaleString()}`;
+    document.getElementById('successBudget').textContent = `PKR ${budget.toLocaleString()}`;
+    document.getElementById('successReach').textContent = Math.round(budget * 2.5).toLocaleString();
+
+    try {
+        const res = await fetch('/api/onboarding/generate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrf() },
+            body: JSON.stringify({
+                business_name: state.businessName,
+                product: state.product,
+                goal: state.goal,
+                budget: state.budget,
+            }),
+        });
+        const data = await res.json();
+        if (data.success) {
+            state.strategyData = data;
+            fillStrategyReport(data);
+        } else {
+            alert('AI error: ' + (data.error || 'Unknown error'));
+            goToStep(1);
+        }
+    } catch (err) {
+        alert('Network error. Please try again.');
+        goToStep(1);
+    }
+}
+
+function fillStrategyReport(data) {
+    const c = data.ad_copy || {};
+    document.getElementById('adHeadline').value = c.headline || '';
+    document.getElementById('adPrimaryText').value = c.primary_text || '';
+    document.getElementById('adDescription').value = c.description || '';
+    document.getElementById('adCta').value = c.cta || 'Learn More';
+
+    const kw = data.keywords || [];
+    document.getElementById('keywordsList').innerHTML = kw.map(k =>
+        `<span class="keyword-chip">${k}</span>`).join('');
+
+    const ht = data.hashtags || [];
+    document.getElementById('hashtagsList').innerHTML = ht.map(h =>
+        `<span class="keyword-chip">${h.startsWith('#') ? h : '#' + h}</span>`).join('');
+
+    document.getElementById('audienceSummary').textContent = data.audience || '';
+
+    document.getElementById('aiLoading').style.display = 'none';
+    document.getElementById('strategyReport').style.display = 'block';
+}
+
+async function regenerateAdCopy() {
+    const btn = document.querySelector('[onclick="regenerateAdCopy()"]');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="bi bi-arrow-clockwise me-1"></i> Generating...';
+
+    try {
+        const res = await fetch('/api/onboarding/regenerate_copy', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrf() },
+            body: JSON.stringify({
+                business_name: state.businessName,
+                product: state.product,
+                goal: state.goal,
+                budget: state.budget,
+            }),
+        });
+        const data = await res.json();
+        if (data.success) {
+            const c = data.ad_copy || {};
+            document.getElementById('adHeadline').value = c.headline || '';
+            document.getElementById('adPrimaryText').value = c.primary_text || '';
+            document.getElementById('adDescription').value = c.description || '';
+            document.getElementById('adCta').value = c.cta || 'Learn More';
+        } else {
+            alert('Regenerate failed: ' + (data.error || 'Unknown'));
+        }
+    } catch (e) {
+        alert('Network error');
+    }
+    btn.disabled = false;
+    btn.innerHTML = '<i class="bi bi-arrow-clockwise me-1"></i> Ad Copy Dobara Likhwayein';
+}
+
+// ─── Step 3: Media ────────────────────────────────────────────────────────────
+function handleFileSelect(input) {
+    const file = input.files[0];
+    if (!file) return;
+    state.mediaFile = file;
+    document.getElementById('uploadDefault').style.display = 'none';
+    document.getElementById('uploadPreview').style.display = 'block';
+    document.getElementById('previewFilename').textContent = file.name;
+    if (file.type.startsWith('image/')) {
+        const reader = new FileReader();
+        reader.onload = e => { document.getElementById('previewImg').src = e.target.result; };
+        reader.readAsDataURL(file);
+        document.getElementById('previewImg').style.display = 'block';
+    } else {
+        document.getElementById('previewImg').style.display = 'none';
+    }
+}
+
+function selectPlatform(p) {
+    ['both', 'facebook', 'instagram'].forEach(pl => {
+        document.getElementById('plt-' + pl).classList.toggle('selected', pl === p);
+    });
+    document.getElementById('selectedPlatform').value = p;
+    state.platform = p;
+}
+
+// ─── Step 4: Payment ──────────────────────────────────────────────────────────
+function formatCardNumber(input) {
+    let v = input.value.replace(/\D/g, '').substring(0, 16);
+    input.value = v.replace(/(.{4})/g, '$1 ').trim();
+}
+function formatExpiry(input) {
+    let v = input.value.replace(/\D/g, '').substring(0, 4);
+    if (v.length > 2) v = v.substring(0, 2) + '/' + v.substring(2);
+    input.value = v;
+}
+
+async function processPayment() {
+    const cardNum = document.getElementById('cardNumber').value.replace(/\s/g, '');
+    const expiry = document.getElementById('cardExpiry').value;
+    const cvv = document.getElementById('cardCvv').value;
+    const name = document.getElementById('cardName').value.trim();
+    const errEl = document.getElementById('payError');
+
+    errEl.style.display = 'none';
+    if (cardNum.length < 16) { errEl.textContent = 'Valid 16-digit card number enter karein'; errEl.style.display = 'block'; return; }
+    if (expiry.length < 5) { errEl.textContent = 'Valid expiry date enter karein (MM/YY)'; errEl.style.display = 'block'; return; }
+    if (cvv.length < 3) { errEl.textContent = 'Valid CVV enter karein'; errEl.style.display = 'block'; return; }
+    if (!name) { errEl.textContent = 'Cardholder name enter karein'; errEl.style.display = 'block'; return; }
+
+    const btn = document.getElementById('payBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span> Processing...';
+
+    // Collect current ad copy from fields
+    const adCopy = {
+        headline: document.getElementById('adHeadline').value,
+        primary_text: document.getElementById('adPrimaryText').value,
+        description: document.getElementById('adDescription').value,
+        cta: document.getElementById('adCta').value,
+    };
+
+    const formData = new FormData();
+    formData.append('csrf_token', getCsrf());
+    formData.append('business_name', state.businessName);
+    formData.append('product', state.product);
+    formData.append('goal', state.goal);
+    formData.append('budget', state.budget);
+    formData.append('ad_copy', JSON.stringify(adCopy));
+    formData.append('keywords', JSON.stringify(state.strategyData ? (state.strategyData.keywords || []) : []));
+    formData.append('hashtags', JSON.stringify(state.strategyData ? (state.strategyData.hashtags || []) : []));
+    formData.append('audience', state.strategyData ? (state.strategyData.audience || '') : '');
+    formData.append('platform', state.platform);
+    formData.append('card_last4', cardNum.slice(-4));
+    if (state.mediaFile) formData.append('media', state.mediaFile);
+
+    try {
+        const res = await fetch('/api/onboarding/launch', {
+            method: 'POST',
+            headers: { 'X-CSRFToken': getCsrf() },
+            body: formData,
+        });
+        const data = await res.json();
+        if (data.success) {
+            goToStep(5);
+            setTimeout(() => { window.location.href = data.redirect || '/dashboard'; }, 3500);
+        } else {
+            errEl.textContent = data.error || 'Payment processing failed. Please try again.';
+            errEl.style.display = 'block';
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-lock-fill me-1"></i> Pay Now via Safepay';
+        }
+    } catch (e) {
+        errEl.textContent = 'Network error. Please try again.';
+        errEl.style.display = 'block';
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-lock-fill me-1"></i> Pay Now via Safepay';
+    }
+}
+
+// ─── Drag & drop ──────────────────────────────────────────────────────────────
+const uploadZone = document.getElementById('uploadZone');
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.style.borderColor = 'var(--purple-light)'; });
+uploadZone.addEventListener('dragleave', () => { uploadZone.style.borderColor = ''; });
+uploadZone.addEventListener('drop', e => {
+    e.preventDefault();
+    uploadZone.style.borderColor = '';
+    const file = e.dataTransfer.files[0];
+    if (file) {
+        const input = document.getElementById('mediaFile');
+        const dt = new DataTransfer();
+        dt.items.add(file);
+        input.files = dt.files;
+        handleFileSelect(input);
+    }
+});
+</script>
+</body>
+</html>

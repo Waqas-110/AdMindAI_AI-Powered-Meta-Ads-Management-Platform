@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="am-card">
+            <div class="am-card-header">
+                <span class="am-card-title"><i class="bi bi-stars text-purple me-2"></i>AI Ad Copy Studio</span>
+                <span class="am-ai-label">Groq AI</span>
+            </div>
+            <div class="am-card-body">
+                <form id="adcopyForm">
+                    <div class="mb-3">
+                        <label class="am-form-label">Product / Offer *</label>
+                        <textarea name="product" rows="3" class="form-control" required
+                                  placeholder="Describe what you are promoting...">{{ business.products_services or '' if business else '' }}</textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="am-form-label">Target Audience</label>
+                        <input type="text" name="audience" class="form-control"
+                               value="{{ business.target_audience or 'Homeowners & Business Owners' if business else 'Homeowners & Business Owners' }}">
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="am-form-label">Platform</label>
+                            <select name="platform" class="form-select">
+                                <option>Meta Ads (FB/IG)</option>
+                                <option>Google Search Ads</option>
+                                <option>TikTok Ads</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="am-form-label">Tone</label>
+                            <select name="tone" class="form-select">
+                                <option>Professional &amp; Persuasive</option>
+                                <option>Urgent &amp; Action-Oriented</option>
+                                <option>Friendly &amp; Conversational</option>
+                            </select>
+                        </div>
+                    </div>
+                    <button type="submit" id="adcopyBtn" class="btn btn-purple w-100">
+                        <i class="bi bi-magic me-2"></i>Generate 3 Ad Variations
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div id="variationsContainer" class="mb-4"></div>
+
+        <div class="am-card">
+            <div class="am-card-header"><span class="am-card-title">Saved Ad Copy Library ({{ ads|length }})</span></div>
+            <div class="am-card-body">
+                {% if not ads %}
+                    <div class="am-empty py-3">
+                        <i class="bi bi-megaphone"></i>
+                        <p class="mt-2 mb-0">No saved ads yet. Generate variations on the left and save your favorites.</p>
+                    </div>
+                {% else %}
+                    {% for ad in ads %}
+                    <div class="border rounded p-3 mb-3">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <div>
+                                <div class="fw-bold text-purple">{{ ad.headline }}</div>
+                                <p class="small my-1">{{ ad.primary_text }}</p>
+                                <div class="small text-muted">{{ ad.description }} &bull; <span class="badge bg-secondary">{{ ad.cta }}</span></div>
+                            </div>
+                            <form method="POST">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <input type="hidden" name="action" value="delete">
+                                <input type="hidden" name="id" value="{{ ad.id }}">
+                                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                            </form>
+                        </div>
+                    </div>
+                    {% endfor %}
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const csrfVal = document.querySelector('meta[name="csrf-token"]')?.content || '';
+document.getElementById('adcopyForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const btn = document.getElementById('adcopyBtn');
+    const box = document.getElementById('variationsContainer');
+    setLoading(btn, true);
+    box.innerHTML = '<div class="alert alert-info">Generating high-converting ad copy variations...</div>';
+
+    const data = Object.fromEntries(new FormData(this).entries());
+    const res  = await amFetch("{{ url_for('api_ai_adcopy') }}", data);
+    setLoading(btn, false);
+
+    if (res.success && Array.isArray(res.variations)) {
+        box.innerHTML = res.variations.map((v, i) => `
+            <div class="am-card mb-3">
+                <div class="am-card-header">
+                    <span class="am-card-title">Variation #${i + 1} (Editable)</span>
+                    <span class="am-ai-label">AI Draft</span>
+                </div>
+                <form method="POST" class="am-card-body">
+                    <input type="hidden" name="csrf_token" value="${escHtml(csrfVal)}">
+                    <input type="hidden" name="action" value="save_ad">
+                    <div class="mb-2">
+                        <label class="small fw-bold">Headline</label>
+                        <input type="text" name="headline" class="form-control form-control-sm" value="${escHtml(v.headline || '')}">
+                    </div>
+                    <div class="mb-2">
+                        <label class="small fw-bold">Primary Text</label>
+                        <textarea name="primary_text" rows="2" class="form-control form-control-sm">${escHtml(v.primary_text || '')}</textarea>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-8">
+                            <label class="small fw-bold">Description</label>
+                            <input type="text" name="description" class="form-control form-control-sm" value="${escHtml(v.description || '')}">
+                        </div>
+                        <div class="col-4">
+                            <label class="small fw-bold">CTA</label>
+                            <input type="text" name="cta" class="form-control form-control-sm" value="${escHtml(v.cta || 'Learn More')}">
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-sm btn-purple"><i class="bi bi-bookmark-plus me-1"></i>Save to Library</button>
+                </form>
+            </div>
+        `).join('');
+        showToast('3 Ad Copy variations generated!', 'success');
+    } else {
+        box.innerHTML = `<div class="alert alert-danger">${escHtml(res.error || 'Error generating ad copy')}</div>`;
+    }
+});
+</script>
+{% endblock %}

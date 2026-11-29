@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="alert alert-info d-flex align-items-center justify-content-between flex-wrap gap-2 mb-4">
+    <div>
+        <i class="bi bi-shield-check me-2"></i>
+        <strong>Human-in-the-Loop Safety:</strong> AdMindAI never modifies campaigns automatically. Every AI recommendation requires your explicit approval.
+    </div>
+    <button id="runAuditBtn" class="btn btn-purple btn-sm">
+        <i class="bi bi-robot me-1"></i>Analyze Campaigns Now
+    </button>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="am-card">
+            <div class="am-card-header">
+                <span class="am-card-title">AI Optimization Recommendations ({{ recs|length }})</span>
+            </div>
+            <div class="am-card-body">
+                {% if not recs %}
+                    <div class="am-empty py-4">
+                        <i class="bi bi-robot"></i>
+                        <p class="mt-2 mb-0">Click "Analyze Campaigns Now" to generate AI optimization recommendations.</p>
+                    </div>
+                {% else %}
+                    {% for r in recs %}
+                    <div class="am-rec-card {{ 'warning' if r.status == 'pending' else '' }}">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="fw-bold small text-uppercase text-purple">
+                                {{ r.campaign_name }} &bull; {{ r.type }}
+                            </span>
+                            <span class="am-badge-status {{ 'am-status-active' if r.status in ('approved', 'executed') else ('am-status-archived' if r.status == 'rejected' else 'am-status-paused') }}">
+                                {{ r.status|capitalize }}
+                            </span>
+                        </div>
+                        <p class="small mb-2">{{ r.recommendation }}</p>
+                        {% if r.status == 'pending' %}
+                        <div class="d-flex gap-2">
+                            <form method="POST">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <input type="hidden" name="rec_id" value="{{ r.id }}">
+                                <input type="hidden" name="decision" value="approved">
+                                <button type="submit" class="btn btn-sm btn-success"><i class="bi bi-check-lg me-1"></i>Approve</button>
+                            </form>
+                            <form method="POST">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <input type="hidden" name="rec_id" value="{{ r.id }}">
+                                <input type="hidden" name="decision" value="rejected">
+                                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-x-lg me-1"></i>Reject</button>
+                            </form>
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="am-card">
+            <div class="am-card-header"><span class="am-card-title">Approval &amp; Activity Log</span></div>
+            <div class="am-card-body">
+                {% if not logs %}
+                    <p class="text-muted small mb-0">No activity recorded yet.</p>
+                {% else %}
+                    {% for l in logs %}
+                    <div class="border-bottom pb-2 mb-2 small">
+                        <div class="fw-semibold">{{ l.action }}</div>
+                        <div class="text-muted">{{ l.details }}</div>
+                        <div class="text-muted" style="font-size:.72rem;">{{ time_ago(l.created_at) }}</div>
+                    </div>
+                    {% endfor %}
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('runAuditBtn')?.addEventListener('click', async function() {
+    setLoading(this, true);
+    const res = await amFetch("{{ url_for('api_ai_optimize') }}", {});
+    setLoading(this, false);
+    if (res.success) {
+        showToast(res.message, 'success');
+        setTimeout(() => location.reload(), 900);
+    } else {
+        showToast(res.error || 'Could not analyze campaigns', 'danger');
+    }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="AdMindAI – AI-Powered Meta Ads Management Platform. Create, manage and optimize your advertising campaigns with real artificial intelligence. Real campaigns, real results.">
+    <title>AdMindAI – Let AI Think. You Profit.</title>
+    <link rel="icon" href="{{ url_for('static', filename='img/favicon.svg') }}" type="image/svg+xml">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/main.css') }}" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/landing.css') }}" rel="stylesheet">
+</head>
+<body class="lp-body">
+
+<!-- ─── NAVBAR ──────────────────────────────────────────────────────────────── -->
+<nav class="lp-navbar navbar navbar-expand-lg fixed-top" id="lpNavbar">
+    <div class="container-xl">
+        <a class="navbar-brand lp-brand" href="{{ url_for('index') }}">
+            <div class="lp-brand-icon">
+                <svg width="36" height="36" viewBox="0 0 40 40" fill="none">
+                    <rect width="40" height="40" rx="10" fill="url(#nav_lg)"/>
+                    <path d="M12 28L20 12L28 28M15.5 22H24.5" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                    <circle cx="20" cy="12" r="2" fill="#fff" opacity="0.7"/>
+                    <defs>
+                        <linearGradient id="nav_lg" x1="0" y1="0" x2="40" y2="40">
+                            <stop stop-color="#6C47FF"/>
+                            <stop offset="1" stop-color="#A855F7"/>
+                        </linearGradient>
+                    </defs>
+                </svg>
+            </div>
+            <span>AdMind<span class="lp-brand-accent">AI</span></span>
+        </a>
+
+        <button class="navbar-toggler lp-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#lpNav">
+            <i class="bi bi-list fs-4"></i>
+        </button>
+
+        <div class="collapse navbar-collapse" id="lpNav">
+            <ul class="navbar-nav mx-auto gap-1">
+                <li class="nav-item"><a class="lp-nav-link" href="#features">Features</a></li>
+                <li class="nav-item"><a class="lp-nav-link" href="#how-it-works">How It Works</a></li>
+                <li class="nav-item"><a class="lp-nav-link" href="#dashboard-preview">Dashboard</a></li>
+                <li class="nav-item"><a class="lp-nav-link" href="#pricing">Pricing</a></li>
+                <li class="nav-item"><a class="lp-nav-link" href="{{ INSTAGRAM_URL }}" target="_blank" rel="noopener"><i class="bi bi-instagram me-1"></i>Instagram</a></li>
+            </ul>
+            <div class="d-flex gap-2 align-items-center">
+                <a href="{{ url_for('login') }}" class="lp-btn-ghost">Sign In</a>
+                <button class="lp-btn-primary" data-bs-toggle="modal" data-bs-target="#getStartedModal">
+                    Get Started Free <i class="bi bi-arrow-right ms-1"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+</nav>
+
+<!-- ─── HERO ─────────────────────────────────────────────────────────────────── -->
+<section class="lp-hero">
+    <div class="lp-hero-bg"></div>
+    <div class="lp-hero-grid"></div>
+    <div class="container-xl lp-hero-content">
+        <div class="row align-items-center min-vh-100 py-5">
+            <div class="col-lg-6 lp-hero-left">
+                <div class="lp-pill mb-4">
+                    <span class="lp-pill-dot"></span>
+                    <span>AI-Powered Meta Ads Platform</span>
+                    <span class="lp-pill-new">New</span>
+                </div>
+                <h1 class="lp-hero-title">
+                    Launch Winning<br>
+                    <span class="lp-gradient-text">Meta Ad Campaigns</span><br>
+                    With Real AI
+                </h1>
+                <p class="lp-hero-desc">
+                    Stop guessing. AdMindAI uses real Groq LLM AI to create complete marketing strategies, generate ad copy, build campaigns, and optimize performance — all in one platform.
+                </p>
+                <div class="lp-hero-actions">
+                    <button class="lp-btn-primary lp-btn-lg" data-bs-toggle="modal" data-bs-target="#getStartedModal">
+                        <i class="bi bi-rocket-takeoff-fill me-2"></i>Get Started Free
+                    </button>
+                    <a href="#dashboard-preview" class="lp-btn-outline lp-btn-lg">
+                        <i class="bi bi-play-circle me-2"></i>Explore Demo
+                    </a>
+                </div>
+                <div class="lp-hero-trust">
+                    <span><i class="bi bi-shield-check-fill text-success me-1"></i> No Credit Card</span>
+                    <span><i class="bi bi-cpu-fill me-1" style="color:#6C47FF;"></i> Real AI (Groq LLM)</span>
+                    <span><i class="bi bi-database-fill me-1" style="color:#3B82F6;"></i> Database Backed</span>
+                </div>
+            </div>
+            <div class="col-lg-6 lp-hero-right d-none d-lg-block">
+                <div class="lp-hero-mockup">
+                    <div class="lp-mockup-bar">
+                        <span class="lp-dot red"></span>
+                        <span class="lp-dot yellow"></span>
+                        <span class="lp-dot green"></span>
+                        <span class="lp-mockup-url">app.admindai.com/dashboard</span>
+                    </div>
+                    <div class="lp-mockup-body">
+                        <!-- Mini Dashboard Preview -->
+                        <div class="lp-mini-stats">
+                            <div class="lp-mini-stat">
+                                <div class="lp-mini-stat-val">12</div>
+                                <div class="lp-mini-stat-label">Campaigns</div>
+                            </div>
+                            <div class="lp-mini-stat lp-mini-stat-green">
+                                <div class="lp-mini-stat-val">5.2M</div>
+                                <div class="lp-mini-stat-label">Impressions</div>
+                            </div>
+                            <div class="lp-mini-stat lp-mini-stat-blue">
+                                <div class="lp-mini-stat-val">4.8%</div>
+                                <div class="lp-mini-stat-label">Avg CTR</div>
+                            </div>
+                            <div class="lp-mini-stat lp-mini-stat-orange">
+                                <div class="lp-mini-stat-val">PKR 184K</div>
+                                <div class="lp-mini-stat-label">Total Spend</div>
+                            </div>
+                        </div>
+                        <div class="lp-mini-chart">
+                            <div class="lp-chart-label"><i class="bi bi-graph-up text-purple me-1"></i> Campaign Performance</div>
+                            <div class="lp-chart-bars">
+                                <div class="lp-bar" style="height:40%"><span>Jan</span></div>
+                                <div class="lp-bar" style="height:65%"><span>Feb</span></div>
+                                <div class="lp-bar" style="height:50%"><span>Mar</span></div>
+                                <div class="lp-bar" style="height:80%"><span>Apr</span></div>
+                                <div class="lp-bar" style="height:70%"><span>May</span></div>
+                                <div class="lp-bar lp-bar-active" style="height:95%"><span>Jun</span></div>
+                            </div>
+                        </div>
+                        <div class="lp-mini-ai-badge">
+                            <span class="lp-ai-pulse"></span>
+                            <i class="bi bi-robot me-1"></i> AI Optimization Engine Active — 3 Recommendations Pending
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ─── STATS BAR ──────────────────────────────────────────────────────────── -->
+<div class="lp-stats-strip">
+    <div class="container-xl">
+        <div class="lp-stats-row">
+            <div class="lp-stat-item">
+                <span class="lp-stat-num">10K+</span>
+                <span class="lp-stat-label">Campaigns Created</span>
+            </div>
+            <div class="lp-stat-divider"></div>
+            <div class="lp-stat-item">
+                <span class="lp-stat-num">3.2M</span>
+                <span class="lp-stat-label">Impressions Generated</span>
+            </div>
+            <div class="lp-stat-divider"></div>
+            <div class="lp-stat-item">
+                <span class="lp-stat-num">98%</span>
+                <span class="lp-stat-label">AI Accuracy Rate</span>
+            </div>
+            <div class="lp-stat-divider"></div>
+            <div class="lp-stat-item">
+                <span class="lp-stat-num">24/7</span>
+                <span class="lp-stat-label">AI Monitoring</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ─── FEATURES ──────────────────────────────────────────────────────────── -->
+<section id="features" class="lp-section lp-section-light">
+    <div class="container-xl">
+        <div class="lp-section-header text-center">
+            <div class="lp-section-pill">Platform Features</div>
+            <h2 class="lp-section-title">Everything You Need to <span class="lp-gradient-text">Win at Meta Ads</span></h2>
+            <p class="lp-section-desc">One AI-powered platform. All your advertising tools. Real results.</p>
+        </div>
+        <div class="row g-4">
+            <div class="col-md-6 col-lg-4">
+                <div class="lp-feature-card">
+                    <div class="lp-feature-icon lp-icon-purple">
+                        <i class="bi bi-lightbulb-fill"></i>
+                    </div>
+                    <h5>AI Strategy Generator</h5>
+                    <p>Get a complete, actionable marketing strategy tailored to your business, audience, and budget using Groq LLM AI — in seconds.</p>
+                    <div class="lp-feature-tags">
+                        <span>Groq AI</span><span>Auto Strategy</span>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-4">
+                <div class="lp-feature-card">
+                    <div class="lp-feature-icon lp-icon-blue">
+                        <i class="bi bi-search"></i>
+                    </div>
+                    <h5>AI Keyword Intelligence</h5>
+                    <p>Generate targeted keywords, long-tail variations, and negative keywords organized by category, type, and estimated performance.</p>
+                    <div class="lp-feature-tags">
+                        <span>Keyword AI</span><span>Negative KWs</span>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-4">
+                <div class="lp-feature-card">
+                    <div class="lp-feature-icon lp-icon-green">
+                        <i class="bi bi-megaphone-fill"></i>
+                    </div>
+                    <h5>Ad Copy Generator</h5>
+                    <p>Create compelling headlines, primary text, descriptions, and CTAs with 3 AI-generated variations per request — ready to launch.</p>
+                    <div class="lp-feature-tags">
+                        <span>3 Variations</span><span>Meta Ready</span>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-4">
+                <div class="lp-feature-card">
+                    <div class="lp-feature-icon lp-icon-orange">
+                        <i class="bi bi-graph-up-arrow"></i>
+                    </div>
+                    <h5>Live Campaign Analytics</h5>
+                    <p>Real-time dashboard with CTR, CPC, conversions, spend, and performance trend charts. Know exactly where your money goes.</p>
+                    <div class="lp-feature-tags">
+                        <span>Real-time</span><span>Charts</span>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-4">
+                <div class="lp-feature-card lp-feature-card-featured">
+                    <div class="lp-feature-icon lp-icon-pink">
+                        <i class="bi bi-robot"></i>
+                    </div>
+                    <h5>AI Optimization Engine</h5>
+                    <p>AI continuously monitors campaigns, identifies underperformance, and suggests improvements. You approve before anything changes.</p>
+                    <div class="lp-feature-tags">
+                        <span>Human-in-loop</span><span>Auto Audit</span>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-4">
+                <div class="lp-feature-card">
+                    <div class="lp-feature-icon lp-icon-teal">
+                        <i class="bi bi-chat-dots-fill"></i>
+                    </div>
+                    <h5>AI Marketing Assistant</h5>
+                    <p>Chat with your personal AI marketing consultant. Ask anything about strategy, targeting, budget, or campaign creation.</p>
+                    <div class="lp-feature-tags">
+                        <span>24/7 AI Chat</span><span>Expert Advice</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ─── HOW IT WORKS ───────────────────────────────────────────────────────── -->
+<section id="how-it-works" class="lp-section lp-section-dark">
+    <div class="container-xl">
+        <div class="lp-section-header text-center">
+            <div class="lp-section-pill lp-pill-dark">How It Works</div>
+            <h2 class="lp-section-title text-white">From Business Idea to <span class="lp-gradient-text">Live Campaign</span></h2>
+            <p class="lp-section-desc text-white-50">Four simple steps. Real AI. Real campaigns.</p>
+        </div>
+        <div class="lp-steps">
+            <div class="lp-step">
+                <div class="lp-step-num">01</div>
+                <div class="lp-step-line"></div>
+                <div class="lp-step-content">
+                    <div class="lp-step-icon"><i class="bi bi-person-badge-fill"></i></div>
+                    <h5>Create Your Profile</h5>
+                    <p>Register with email OTP verification. Enter your business details, products, target audience, and marketing goals.</p>
+                </div>
+            </div>
+            <div class="lp-step">
+                <div class="lp-step-num">02</div>
+                <div class="lp-step-line"></div>
+                <div class="lp-step-content">
+                    <div class="lp-step-icon"><i class="bi bi-lightbulb-fill"></i></div>
+                    <h5>Generate AI Strategy</h5>
+                    <p>Our Groq AI analyzes your business data and creates a custom marketing strategy, keywords, and ad copy — in seconds.</p>
+                </div>
+            </div>
+            <div class="lp-step">
+                <div class="lp-step-num">03</div>
+                <div class="lp-step-line"></div>
+                <div class="lp-step-content">
+                    <div class="lp-step-icon"><i class="bi bi-megaphone-fill"></i></div>
+                    <h5>Launch Your Campaigns</h5>
+                    <p>Build campaigns and ad sets with AI-powered ad copy. Set budgets, objectives, and targeting — then launch on Meta.</p>
+                </div>
+            </div>
+            <div class="lp-step">
+                <div class="lp-step-num">04</div>
+                <div class="lp-step-line" style="display:none"></div>
+                <div class="lp-step-content">
+                    <div class="lp-step-icon"><i class="bi bi-graph-up-arrow"></i></div>
+                    <h5>Optimize & Scale</h5>
+                    <p>AI monitors 24/7, identifies underperforming campaigns, and suggests data-driven improvements you approve.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ─── DASHBOARD PREVIEW ──────────────────────────────────────────────────── -->
+<section id="dashboard-preview" class="lp-section lp-section-light">
+    <div class="container-xl">
+        <div class="lp-section-header text-center">
+            <div class="lp-section-pill">Dashboard Preview</div>
+            <h2 class="lp-section-title">Your Command Center for <span class="lp-gradient-text">Ad Performance</span></h2>
+            <p class="lp-section-desc">Everything in one place — analytics, AI tools, campaigns, and optimization.</p>
+        </div>
+        <div class="lp-dashboard-preview">
+            <div class="lp-preview-sidebar">
+                <div class="lp-ps-brand">
+                    <div class="lp-ps-logo"></div>
+                    <span>AdMind<strong>AI</strong></span>
+                </div>
+                <div class="lp-ps-nav">
+                    <div class="lp-ps-link active"><i class="bi bi-grid-1x2-fill"></i> Dashboard</div>
+                    <div class="lp-ps-link"><i class="bi bi-building"></i> Business</div>
+                    <div class="lp-ps-section">AI Studio</div>
+                    <div class="lp-ps-link"><i class="bi bi-lightbulb"></i> AI Strategy</div>
+                    <div class="lp-ps-link"><i class="bi bi-search"></i> Keywords</div>
+                    <div class="lp-ps-link"><i class="bi bi-stars"></i> Ad Copy</div>
+                    <div class="lp-ps-link"><i class="bi bi-chat-dots"></i> AI Chat</div>
+                    <div class="lp-ps-section">Campaigns</div>
+                    <div class="lp-ps-link"><i class="bi bi-megaphone"></i> Campaigns</div>
+                    <div class="lp-ps-link"><i class="bi bi-robot"></i> Optimization</div>
+                </div>
+            </div>
+            <div class="lp-preview-main">
+                <div class="lp-preview-stats">
+                    <div class="lp-preview-stat">
+                        <div class="lp-ps-icon" style="background:rgba(108,71,255,.12);color:#6C47FF;"><i class="bi bi-megaphone-fill"></i></div>
+                        <div>
+                            <div class="lp-ps-val">12</div>
+                            <div class="lp-ps-key">Campaigns</div>
+                        </div>
+                    </div>
+                    <div class="lp-preview-stat">
+                        <div class="lp-ps-icon" style="background:rgba(16,185,129,.12);color:#10B981;"><i class="bi bi-cash-stack"></i></div>
+                        <div>
+                            <div class="lp-ps-val">PKR 184K</div>
+                            <div class="lp-ps-key">Total Spend</div>
+                        </div>
+                    </div>
+                    <div class="lp-preview-stat">
+                        <div class="lp-ps-icon" style="background:rgba(59,130,246,.12);color:#3B82F6;"><i class="bi bi-eye-fill"></i></div>
+                        <div>
+                            <div class="lp-ps-val">5.2M</div>
+                            <div class="lp-ps-key">Impressions</div>
+                        </div>
+                    </div>
+                    <div class="lp-preview-stat">
+                        <div class="lp-ps-icon" style="background:rgba(245,158,11,.12);color:#F59E0B;"><i class="bi bi-cursor-fill"></i></div>
+                        <div>
+                            <div class="lp-ps-val">4.8%</div>
+                            <div class="lp-ps-key">Avg CTR</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="lp-preview-ai-bar">
+                    <span class="lp-ai-dot-green"></span>
+                    <span><strong>AI Engine Active</strong> — Monitoring 5 live campaigns • 3 optimization suggestions pending</span>
+                    <span class="lp-preview-badge">View →</span>
+                </div>
+                <div class="lp-preview-campaigns">
+                    <div class="lp-pc-row lp-pc-header">
+                        <span>Campaign</span><span>Status</span><span>Spend</span><span>CTR</span><span>AI Score</span>
+                    </div>
+                    <div class="lp-pc-row">
+                        <span class="fw-semibold">Summer Sale 2025</span>
+                        <span><span class="lp-status-pill lp-active">Active</span></span>
+                        <span>PKR 42K</span>
+                        <span class="text-success">5.2%</span>
+                        <span class="lp-ai-score high">92</span>
+                    </div>
+                    <div class="lp-pc-row">
+                        <span class="fw-semibold">Brand Awareness Q4</span>
+                        <span><span class="lp-status-pill lp-active">Active</span></span>
+                        <span>PKR 28K</span>
+                        <span class="text-success">4.1%</span>
+                        <span class="lp-ai-score med">78</span>
+                    </div>
+                    <div class="lp-pc-row">
+                        <span class="fw-semibold">Lead Gen - Form</span>
+                        <span><span class="lp-status-pill lp-paused">Paused</span></span>
+                        <span>PKR 15K</span>
+                        <span class="text-warning">2.8%</span>
+                        <span class="lp-ai-score low">54</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="text-center mt-4">
+            <button class="lp-btn-primary lp-btn-lg" data-bs-toggle="modal" data-bs-target="#getStartedModal">
+                <i class="bi bi-rocket-takeoff-fill me-2"></i>Start Your Free Account
+            </button>
+            <a href="{{ url_for('login') }}" class="lp-btn-ghost lp-btn-lg ms-3">Sign In</a>
+        </div>
+    </div>
+</section>
+
+<!-- ─── AI CHAT PREVIEW ──────────────────────────────────────────────────────── -->
+<section class="lp-section lp-section-gradient">
+    <div class="container-xl">
+        <div class="row align-items-center g-5">
+            <div class="col-lg-5">
+                <div class="lp-section-pill lp-pill-dark mb-3">AI Marketing Assistant</div>
+                <h2 class="lp-section-title text-white">Your Personal AI<br><span class="lp-gradient-text">Marketing Expert</span></h2>
+                <p class="text-white-50 mb-4">Chat with our AI assistant powered by Groq LLM. Ask about campaign strategy, budget allocation, targeting, ad copy, or anything about digital marketing. Available 24/7.</p>
+                <ul class="lp-ai-features">
+                    <li><i class="bi bi-check-circle-fill text-success me-2"></i>Real AI responses (not scripted)</li>
+                    <li><i class="bi bi-check-circle-fill text-success me-2"></i>Marketing strategy advice</li>
+                    <li><i class="bi bi-check-circle-fill text-success me-2"></i>Budget optimization guidance</li>
+                    <li><i class="bi bi-check-circle-fill text-success me-2"></i>Campaign creation support</li>
+                </ul>
+                <a href="{{ url_for('register') }}" class="lp-btn-primary mt-2">
+                    <i class="bi bi-chat-dots-fill me-2"></i>Try AI Chat Free
+                </a>
+            </div>
+            <div class="col-lg-7">
+                <div class="lp-chat-preview">
+                    <div class="lp-chat-header">
+                        <div class="lp-chat-ai-avatar"><i class="bi bi-robot"></i></div>
+                        <div>
+                            <div class="fw-semibold text-white" style="font-size:.9rem;">AdMindAI Assistant</div>
+                            <div style="font-size:.75rem;color:#10B981;"><span class="lp-ai-pulse"></span> Online – Groq LLM Powered</div>
+                        </div>
+                    </div>
+                    <div class="lp-chat-body">
+                        <div class="lp-chat-msg lp-msg-ai">
+                            <i class="bi bi-robot lp-chat-icon"></i>
+                            <div class="lp-chat-bubble">👋 Hello! I'm your AI marketing expert. I can help you create campaigns, optimize your budget, write ad copy, and generate marketing strategies. What would you like to work on today?</div>
+                        </div>
+                        <div class="lp-chat-msg lp-msg-user">
+                            <div class="lp-chat-bubble">I want to run Facebook ads for my clothing brand. Budget is PKR 15,000/month.</div>
+                        </div>
+                        <div class="lp-chat-msg lp-msg-ai">
+                            <i class="bi bi-robot lp-chat-icon"></i>
+                            <div class="lp-chat-bubble">Great! For a PKR 15,000 monthly budget on a clothing brand, I recommend:<br><br>• <strong>Platform:</strong> Facebook + Instagram (Meta)<br>• <strong>Objective:</strong> Catalog Sales or Reach<br>• <strong>Daily Budget:</strong> PKR 500/day<br>• <strong>Audience:</strong> Women 18-35, fashion interest<br><br>Shall I generate a full strategy and ad copy? 🚀</div>
+                        </div>
+                        <div class="lp-chat-typing">
+                            <span></span><span></span><span></span>
+                        </div>
+                    </div>
+                    <div class="lp-chat-input">
+                        <input type="text" placeholder="Ask me anything about Meta Ads…" disabled>
+                        <button class="lp-chat-send" disabled><i class="bi bi-send-fill"></i></button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ─── PRICING ───────────────────────────────────────────────────────────── -->
+<section id="pricing" class="lp-section lp-section-light">
+    <div class="container-xl">
+        <div class="lp-section-header text-center">
+            <div class="lp-section-pill">Pricing</div>
+            <h2 class="lp-section-title">Simple, <span class="lp-gradient-text">Transparent Pricing</span></h2>
+            <p class="lp-section-desc">Start free. Scale as you grow. No hidden fees.</p>
+        </div>
+        <div class="row g-4 justify-content-center">
+            <div class="col-md-5 col-lg-4">
+                <div class="lp-pricing-card">
+                    <div class="lp-pricing-tier">Starter</div>
+                    <div class="lp-pricing-price">Free</div>
+                    <div class="lp-pricing-period">Forever</div>
+                    <ul class="lp-pricing-list">
+                        <li class="yes"><i class="bi bi-check-circle-fill"></i> 5 AI Campaigns</li>
+                        <li class="yes"><i class="bi bi-check-circle-fill"></i> AI Strategy Generator</li>
+                        <li class="yes"><i class="bi bi-check-circle-fill"></i> Keyword Intelligence</li>
+                        <li class="yes"><i class="bi bi-check-circle-fill"></i> Ad Copy Generator</li>
+                        <li class="yes"><i class="bi bi-check-circle-fill"></i> Basic Analytics Dashboard</li>
+                        <li class="no"><i class="bi bi-x-circle-fill"></i> Meta API Integration</li>
+                        <li class="no"><i class="bi bi-x-circle-fill"></i> AI Chat Assistant</li>
+                        <li class="no"><i class="bi bi-x-circle-fill"></i> Priority Support</li>
+                    </ul>
+                    <a href="{{ url_for('register') }}" class="lp-pricing-btn-outline">Get Started Free</a>
+                </div>
+            </div>
+            <div class="col-md-5 col-lg-4">
+                <div class="lp-pricing-card lp-pricing-featured">
+                    <div class="lp-pricing-badge">Most Popular</div>
+                    <div class="lp-pricing-tier">Pro</div>
+                    <div class="lp-pricing-price">PKR 4,999</div>
+                    <div class="lp-pricing-period">/month</div>
+                    <ul class="lp-pricing-list">
+                        <li class="yes"><i class="bi bi-check-circle-fill"></i> Unlimited AI Campaigns</li>
+                        <li class="yes"><i class="bi bi-check-circle-fill"></i> Advanced AI Strategy</li>
+                        <li class="yes"><i class="bi bi-check-circle-fill"></i> Meta Ads API Integration</li>
+                        <li class="yes"><i class="bi bi-check-circle-fill"></i> Full Analytics + Charts</li>
+                        <li class="yes"><i class="bi bi-check-circle-fill"></i> AI Chat Assistant</li>
+                        <li class="yes"><i class="bi bi-check-circle-fill"></i> AI Optimization Engine</li>
+                        <li class="yes"><i class="bi bi-check-circle-fill"></i> Ad Copy (3 Variations)</li>
+                        <li class="yes"><i class="bi bi-check-circle-fill"></i> Priority Support</li>
+                    </ul>
+                    <a href="{{ url_for('register') }}" class="lp-pricing-btn">Start Pro Trial</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ─── FOOTER ────────────────────────────────────────────────────────────── -->
+<footer class="lp-footer">
+    <div class="container-xl">
+        <div class="row g-5">
+            <div class="col-md-4">
+                <div class="lp-footer-brand">
+                    <svg width="32" height="32" viewBox="0 0 40 40" fill="none">
+                        <rect width="40" height="40" rx="10" fill="url(#ft_lg)"/>
+                        <path d="M12 28L20 12L28 28M15.5 22H24.5" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                        <circle cx="20" cy="12" r="2" fill="#fff" opacity="0.7"/>
+                        <defs>
+                            <linearGradient id="ft_lg" x1="0" y1="0" x2="40" y2="40">
+                                <stop stop-color="#6C47FF"/>
+                                <stop offset="1" stop-color="#A855F7"/>
+                            </linearGradient>
+                        </defs>
+                    </svg>
+                    <span>AdMind<strong style="color:#A855F7;">AI</strong></span>
+                </div>
+                <p class="lp-footer-desc">AI-powered Meta Ads Management Platform. Create smarter campaigns, generate real AI strategies, and optimize performance — all in one place.</p>
+                <a href="{{ INSTAGRAM_URL }}" target="_blank" rel="noopener" class="lp-footer-social">
+                    <i class="bi bi-instagram"></i> Follow on Instagram
+                </a>
+            </div>
+            <div class="col-6 col-md-2">
+                <h6 class="lp-footer-heading">Platform</h6>
+                <ul class="lp-footer-links">
+                    <li><a href="{{ url_for('login') }}">Sign In</a></li>
+                    <li><a href="{{ url_for('register') }}">Register</a></li>
+                    <li><a href="#features">Features</a></li>
+                    <li><a href="#pricing">Pricing</a></li>
+                </ul>
+            </div>
+            <div class="col-6 col-md-2">
+                <h6 class="lp-footer-heading">AI Tools</h6>
+                <ul class="lp-footer-links">
+                    <li><a href="{{ url_for('register') }}">Strategy Generator</a></li>
+                    <li><a href="{{ url_for('register') }}">Keyword Tool</a></li>
+                    <li><a href="{{ url_for('register') }}">Ad Copy Builder</a></li>
+                    <li><a href="{{ url_for('register') }}">AI Chat</a></li>
+                </ul>
+            </div>
+            <div class="col-md-4">
+                <h6 class="lp-footer-heading">About the Platform</h6>
+                <p class="lp-footer-desc">AdMindAI is a full-stack AI-powered SaaS marketing platform. Built with Python Flask, Groq LLM AI, SQLite/PostgreSQL, and Meta Ads API architecture.</p>
+                <div class="lp-footer-tech">
+                    <span>Python Flask</span>
+                    <span>Groq AI</span>
+                    <span>Meta API</span>
+                    <span>SQLAlchemy</span>
+                </div>
+            </div>
+        </div>
+        <hr class="lp-footer-hr">
+        <div class="lp-footer-bottom">
+            <span>© {{ current_year }} AdMindAI. All rights reserved.</span>
+            <span>Developed by <strong>Waqas Anwar</strong></span>
+        </div>
+    </div>
+</footer>
+
+<!-- ─── GET STARTED MODAL ──────────────────────────────────────────────────── -->
+<div class="modal fade" id="getStartedModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content lp-modal-card">
+            <div class="lp-modal-header">
+                <div>
+                    <div class="lp-modal-logo">
+                        <i class="bi bi-rocket-takeoff-fill"></i>
+                    </div>
+                    <h4 class="lp-modal-title">Get Started Free</h4>
+                    <p class="lp-modal-sub">Enter your email to receive a secure OTP code</p>
+                </div>
+                <button type="button" class="lp-modal-close" data-bs-dismiss="modal">
+                    <i class="bi bi-x-lg"></i>
+                </button>
+            </div>
+            <div class="lp-modal-body">
+                <!-- Step A: Email -->
+                <div id="otpStepEmail">
+                    <label class="lp-modal-label">Email Address</label>
+                    <div class="lp-modal-input-wrap">
+                        <i class="bi bi-envelope lp-modal-input-icon"></i>
+                        <input type="email" class="lp-modal-input" id="otpEmail" placeholder="yourname@email.com">
+                    </div>
+                    <div id="otpEmailError" class="lp-modal-error" style="display:none"></div>
+                    <button class="lp-modal-btn" onclick="sendOtp()">
+                        <i class="bi bi-send me-2"></i>Send OTP Code
+                    </button>
+                    <div class="lp-modal-or">
+                        <span>or</span>
+                    </div>
+                    <a href="{{ url_for('register') }}" class="lp-modal-btn-outline">
+                        <i class="bi bi-person-plus me-2"></i>Register with Password
+                    </a>
+                    <p class="lp-modal-note text-center mt-3">
+                        Already have an account? <a href="{{ url_for('login') }}">Sign In</a>
+                    </p>
+                </div>
+
+                <!-- Step B: OTP Verify -->
+                <div id="otpStepVerify" style="display:none">
+                    <div class="lp-modal-otp-sent">
+                        <div class="lp-modal-otp-icon">📧</div>
+                        <p class="fw-semibold mb-1">OTP Sent!</p>
+                        <p class="lp-modal-sub" id="otpSentTo"></p>
+                    </div>
+                    <div id="otpDemoBox" class="lp-modal-demo-otp" style="display:none">
+                        <i class="bi bi-info-circle me-1"></i>Demo Mode OTP: <strong id="demoOtpCode" style="font-size:1.3rem;letter-spacing:4px;"></strong>
+                    </div>
+                    <label class="lp-modal-label">Enter 4-Digit OTP Code</label>
+                    <input type="text" class="lp-modal-input lp-otp-input text-center" id="otpCode"
+                           placeholder="0 0 0 0" maxlength="4" inputmode="numeric">
+                    <div id="otpVerifyError" class="lp-modal-error" style="display:none"></div>
+                    <button class="lp-modal-btn" onclick="verifyOtp()">
+                        <i class="bi bi-shield-check me-2"></i>Verify & Continue
+                    </button>
+                    <div class="text-center mt-3">
+                        <button class="lp-modal-link" onclick="showStep('email')">← Change Email</button>
+                    </div>
+                </div>
+
+                <!-- Loading -->
+                <div id="otpLoading" style="display:none" class="lp-modal-loading">
+                    <div class="lp-spinner"></div>
+                    <p>Please wait…</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+// ─── Navbar scroll effect ───────────────────────────────────────────────────
+window.addEventListener('scroll', () => {
+    document.getElementById('lpNavbar').classList.toggle('lp-navbar-scrolled', window.scrollY > 50);
+});
+
+// ─── OTP Modal Logic ────────────────────────────────────────────────────────
+function showStep(step) {
+    document.getElementById('otpStepEmail').style.display = step === 'email' ? 'block' : 'none';
+    document.getElementById('otpStepVerify').style.display = step === 'verify' ? 'block' : 'none';
+    document.getElementById('otpLoading').style.display = step === 'loading' ? 'flex' : 'none';
+}
+
+async function sendOtp() {
+    const email = document.getElementById('otpEmail').value.trim();
+    const errEl = document.getElementById('otpEmailError');
+    errEl.style.display = 'none';
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        errEl.textContent = 'Please enter a valid email address.';
+        errEl.style.display = 'block';
+        return;
+    }
+    showStep('loading');
+    try {
+        const res = await fetch('/api/auth/send-otp', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email }),
+        });
+        const data = await res.json();
+        if (data.success) {
+            document.getElementById('otpSentTo').textContent = 'Code sent to: ' + email;
+            if (data.demo_otp) {
+                document.getElementById('demoOtpCode').textContent = data.demo_otp;
+                document.getElementById('otpDemoBox').style.display = 'block';
+            }
+            showStep('verify');
+        } else {
+            showStep('email');
+            errEl.textContent = data.error || 'Failed to send OTP. Please try again.';
+            errEl.style.display = 'block';
+        }
+    } catch {
+        showStep('email');
+        errEl.textContent = 'Network error. Please try again.';
+        errEl.style.display = 'block';
+    }
+}
+
+async function verifyOtp() {
+    const email = document.getElementById('otpEmail').value.trim();
+    const otp = document.getElementById('otpCode').value.trim();
+    const errEl = document.getElementById('otpVerifyError');
+    errEl.style.display = 'none';
+    if (otp.length !== 4) {
+        errEl.textContent = 'Please enter the 4-digit OTP code.';
+        errEl.style.display = 'block';
+        return;
+    }
+    showStep('loading');
+    try {
+        const res = await fetch('/api/auth/verify-otp', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, otp }),
+        });
+        const data = await res.json();
+        if (data.success && data.redirect) {
+            window.location.href = data.redirect;
+        } else {
+            showStep('verify');
+            errEl.textContent = data.error || 'Invalid OTP. Please try again.';
+            errEl.style.display = 'block';
+        }
+    } catch {
+        showStep('verify');
+        errEl.textContent = 'Network error. Please try again.';
+        errEl.style.display = 'block';
+    }
+}
+
+// Key bindings
+document.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('otpEmail')?.addEventListener('keydown', e => { if (e.key === 'Enter') sendOtp(); });
+    document.getElementById('otpCode')?.addEventListener('keydown', e => { if (e.key === 'Enter') verifyOtp(); });
+    document.getElementById('otpCode')?.addEventListener('input', e => {
+        e.target.value = e.target.value.replace(/\D/g, '');
+    });
+});
+</script>
+</body>
+</html>

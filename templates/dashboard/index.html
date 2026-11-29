@@ -1,0 +1,233 @@
+{% extends "base.html" %}
+{% block content %}
+
+{% if not business %}
+<div class="ds-card mb-4" style="border-left:4px solid #6C47FF;background:linear-gradient(90deg,rgba(108,71,255,0.04),transparent);">
+    <div class="ds-card-body d-flex align-items-center justify-content-between flex-wrap gap-3">
+        <div>
+            <div class="fw-bold mb-1"><i class="bi bi-building me-2 text-purple"></i>Welcome, {{ current_user.full_name if current_user else 'User' }}! 🎉</div>
+            <div class="small text-muted">Set up your Business Profile so our AI can generate tailored strategies and ad copy for your campaigns.</div>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="{{ url_for('dashboard_business') }}" class="btn-purple btn-sm d-inline-flex align-items-center px-3 py-2" style="font-size:.82rem;">
+                <i class="bi bi-plus-lg me-1"></i>Create Business Profile
+            </a>
+            <a href="{{ url_for('dashboard_chat') }}" class="btn-outline-purple btn-sm d-inline-flex align-items-center px-3 py-2" style="font-size:.82rem;">
+                <i class="bi bi-robot me-1"></i>Chat with AI
+            </a>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- AI Monitoring Status -->
+{% if stats.active_campaigns > 0 %}
+<div class="ds-monitoring-bar mb-4">
+    <span class="ds-monitoring-pulse"></span>
+    <div class="ds-monitoring-text">
+        <span class="fw-semibold"><i class="bi bi-robot me-1 text-purple"></i>AI Optimization Engine Active</span>
+        <span class="text-muted ms-2 small">Monitoring {{ stats.active_campaigns }} campaign{{ 's' if stats.active_campaigns != 1 }} — 24/7 AI surveillance running</span>
+    </div>
+    {% if pending_recs > 0 %}
+    <a href="{{ url_for('dashboard_optimization') }}" class="btn-outline-purple d-inline-flex align-items-center px-2 py-1" style="font-size:.78rem;">
+        <i class="bi bi-bell-fill me-1"></i>{{ pending_recs }} Pending
+    </a>
+    {% endif %}
+</div>
+{% endif %}
+
+<!-- Stats Grid -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3">
+        <div class="ds-stat-card">
+            <div class="ds-stat-icon ds-icon-purple"><i class="bi bi-megaphone-fill"></i></div>
+            <div class="ds-stat-body">
+                <div class="ds-stat-value">{{ stats.total_campaigns }}</div>
+                <div class="ds-stat-label">Total Campaigns</div>
+                <div class="ds-stat-change up"><i class="bi bi-arrow-up-short"></i>{{ stats.active_campaigns }} Active</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="ds-stat-card">
+            <div class="ds-stat-icon ds-icon-green"><i class="bi bi-cash-stack"></i></div>
+            <div class="ds-stat-body">
+                <div class="ds-stat-value" style="font-size:1.3rem;">{{ format_money(stats.total_spend) }}</div>
+                <div class="ds-stat-label">Total Ad Spend</div>
+                <div class="ds-stat-change"><span class="text-muted">Budget: {{ format_money(stats.total_budget if stats.total_budget is defined else 0) }}</span></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="ds-stat-card">
+            <div class="ds-stat-icon ds-icon-blue"><i class="bi bi-eye-fill"></i></div>
+            <div class="ds-stat-body">
+                <div class="ds-stat-value">{{ format_number(stats.total_impressions) }}</div>
+                <div class="ds-stat-label">Total Impressions</div>
+                <div class="ds-stat-change up">CTR: {{ stats.ctr }}%</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="ds-stat-card">
+            <div class="ds-stat-icon ds-icon-orange"><i class="bi bi-cursor-fill"></i></div>
+            <div class="ds-stat-body">
+                <div class="ds-stat-value">{{ format_number(stats.total_clicks) }}</div>
+                <div class="ds-stat-label">Total Clicks</div>
+                <div class="ds-stat-change up">CPC: {{ format_money(stats.cpc) }} • Conv: {{ stats.total_conversions }}</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts & Quick Actions -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-8">
+        <div class="ds-card h-100">
+            <div class="ds-card-header">
+                <span class="ds-card-title"><i class="bi bi-graph-up me-2 text-purple"></i>Campaign Performance</span>
+                {% if has_real_campaigns %}
+                <span class="ds-badge ds-badge-demo"><i class="bi bi-info-circle me-1"></i>Demo/Local Data</span>
+                {% endif %}
+            </div>
+            <div class="ds-card-body">
+                {% if has_real_campaigns %}
+                <canvas id="perfChart" height="120"></canvas>
+                {% else %}
+                <div class="ds-empty">
+                    <i class="bi bi-bar-chart ds-empty-icon"></i>
+                    <h6>No Campaign Data Yet</h6>
+                    <p>Create your first campaign to see performance analytics here.</p>
+                    <a href="{{ url_for('dashboard_campaigns') }}" class="btn-purple d-inline-flex align-items-center px-3 py-2" style="font-size:.82rem;">
+                        <i class="bi bi-plus-lg me-1"></i>Create Campaign
+                    </a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="ds-card h-100">
+            <div class="ds-card-header">
+                <span class="ds-card-title"><i class="bi bi-lightning-charge-fill me-2 text-purple"></i>Quick Actions</span>
+            </div>
+            <div class="ds-card-body d-grid gap-2">
+                <a href="{{ url_for('dashboard_chat') }}" class="btn-purple d-flex align-items-center justify-content-start px-3 py-2" style="font-size:.875rem;">
+                    <i class="bi bi-chat-dots-fill me-2"></i>Chat with AI Assistant
+                </a>
+                <a href="{{ url_for('dashboard_strategy') }}" class="btn-outline-purple d-flex align-items-center justify-content-start px-3 py-2" style="font-size:.875rem;">
+                    <i class="bi bi-lightbulb me-2"></i>Generate AI Strategy
+                </a>
+                <a href="{{ url_for('dashboard_keywords') }}" class="btn-outline-purple d-flex align-items-center justify-content-start px-3 py-2" style="font-size:.875rem;">
+                    <i class="bi bi-search me-2"></i>Generate AI Keywords
+                </a>
+                <a href="{{ url_for('dashboard_adcopy') }}" class="btn-outline-purple d-flex align-items-center justify-content-start px-3 py-2" style="font-size:.875rem;">
+                    <i class="bi bi-stars me-2"></i>Generate Ad Copy
+                </a>
+                <a href="{{ url_for('dashboard_optimization') }}" class="btn-outline-purple d-flex align-items-between justify-content-between px-3 py-2" style="font-size:.875rem;">
+                    <span><i class="bi bi-robot me-2"></i>AI Optimization</span>
+                    {% if pending_recs > 0 %}
+                    <span class="ds-badge ds-badge-failed">{{ pending_recs }} Pending</span>
+                    {% endif %}
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Campaigns -->
+<div class="ds-card mb-4">
+    <div class="ds-card-header">
+        <span class="ds-card-title">Recent Campaigns</span>
+        <a href="{{ url_for('dashboard_campaigns') }}" class="btn-outline-purple d-inline-flex align-items-center px-2 py-1" style="font-size:.78rem;">View All</a>
+    </div>
+    <div class="table-responsive">
+        <table class="ds-table">
+            <thead>
+                <tr>
+                    <th>Campaign</th>
+                    <th>Platform</th>
+                    <th>Status</th>
+                    <th>Budget</th>
+                    <th>Spend</th>
+                    <th>Impressions</th>
+                    <th>Clicks</th>
+                    <th>CTR</th>
+                    <th>Source</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if not campaigns %}
+                <tr><td colspan="9" class="text-center text-muted py-5">
+                    No campaigns yet. <a href="{{ url_for('dashboard_campaigns') }}" class="text-purple">Create your first →</a>
+                </td></tr>
+                {% else %}
+                {% for c in campaigns %}
+                <tr>
+                    <td class="fw-semibold">{{ c.name }}</td>
+                    <td><span class="text-uppercase small fw-bold">{{ c.platform }}</span></td>
+                    <td>
+                        <span class="ds-badge ds-badge-{{ c.status }}">
+                            <span style="width:6px;height:6px;border-radius:50%;background:{% if c.status=='active' %}#10B981{% elif c.status=='paused' %}#F59E0B{% else %}#9CA3AF{% endif %};display:inline-block;"></span>
+                            {{ c.status|capitalize }}
+                        </span>
+                    </td>
+                    <td>{{ format_money(c.budget) }}</td>
+                    <td>{{ format_money(c.spend) }}</td>
+                    <td>{{ format_number(c.impressions) }}</td>
+                    <td>{{ format_number(c.clicks) }}</td>
+                    <td>{{ c.ctr }}%</td>
+                    <td>
+                        <span class="ds-badge {% if c.is_demo %}ds-badge-demo{% else %}ds-badge-live{% endif %}">
+                            {{ 'Demo' if c.is_demo else 'API Live' }}
+                        </span>
+                    </td>
+                </tr>
+                {% endfor %}
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if has_real_campaigns %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const ctx = document.getElementById('perfChart');
+    if (!ctx) return;
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: {{ chart_labels|tojson }},
+            datasets: [
+                {
+                    label: 'Spend (PKR)',
+                    data: {{ chart_spend|tojson }},
+                    backgroundColor: 'rgba(108,71,255,0.75)',
+                    borderRadius: 6, borderSkipped: false,
+                },
+                {
+                    label: 'Clicks',
+                    data: {{ chart_clicks|tojson }},
+                    backgroundColor: 'rgba(16,185,129,0.75)',
+                    borderRadius: 6, borderSkipped: false,
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: { position: 'top', labels: { usePointStyle: true, padding: 16 } }
+            },
+            scales: {
+                y: { grid: { color: 'rgba(0,0,0,0.05)' }, ticks: { font: { size: 11 } } },
+                x: { grid: { display: false }, ticks: { font: { size: 11 } } }
+            }
+        }
+    });
+});
+</script>
+{% endif %}
+{% endblock %}

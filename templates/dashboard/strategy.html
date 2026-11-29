@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="am-card">
+            <div class="am-card-header">
+                <span class="am-card-title"><i class="bi bi-lightbulb-fill text-purple me-2"></i>Strategy Generator</span>
+                <span class="am-ai-label">Groq AI</span>
+            </div>
+            <div class="am-card-body">
+                <form id="strategyForm">
+                    {% if businesses %}
+                    <div class="mb-3">
+                        <label class="am-form-label">Select Saved Business</label>
+                        <select id="bizSelect" name="business_id" class="form-select">
+                            {% for b in businesses %}
+                                <option value="{{ b.id }}"
+                                        data-name="{{ b.business_name }}"
+                                        data-industry="{{ b.industry or '' }}"
+                                        data-location="{{ b.location or '' }}"
+                                        data-products="{{ b.products_services or '' }}"
+                                        data-audience="{{ b.target_audience or '' }}"
+                                        data-goals="{{ b.marketing_goals or '' }}"
+                                        data-budget="{{ b.monthly_budget }}"
+                                        data-currency="{{ b.currency }}">
+                                    {{ b.business_name }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    {% endif %}
+
+                    <div class="mb-3">
+                        <label class="am-form-label">Business Name *</label>
+                        <input type="text" id="s_name" name="business_name" class="form-control" required
+                               value="{{ businesses[0].business_name if businesses else '' }}">
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="am-form-label">Industry</label>
+                            <input type="text" id="s_industry" name="industry" class="form-control"
+                                   value="{{ businesses[0].industry or '' if businesses else '' }}">
+                        </div>
+                        <div class="col-6">
+                            <label class="am-form-label">Location</label>
+                            <input type="text" id="s_location" name="location" class="form-control"
+                                   value="{{ businesses[0].location or '' if businesses else '' }}">
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="am-form-label">Products &amp; Services *</label>
+                        <textarea id="s_products" name="products" rows="3" class="form-control" required>{{ businesses[0].products_services or '' if businesses else '' }}</textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="am-form-label">Target Audience</label>
+                        <input type="text" id="s_audience" name="audience" class="form-control"
+                               value="{{ businesses[0].target_audience or '' if businesses else '' }}">
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="am-form-label">Objectives</label>
+                            <input type="text" id="s_goals" name="goals" class="form-control"
+                                   value="{{ businesses[0].marketing_goals or 'Lead Generation' if businesses else 'Lead Generation' }}">
+                        </div>
+                        <div class="col-6">
+                            <label class="am-form-label">Monthly Budget</label>
+                            <input type="number" id="s_budget" name="budget" class="form-control"
+                                   value="{{ businesses[0].monthly_budget if businesses else 50000 }}">
+                        </div>
+                    </div>
+                    <button type="submit" id="genStrategyBtn" class="btn btn-purple w-100">
+                        <i class="bi bi-stars me-2"></i>Generate AI Strategy
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="am-card mb-4">
+            <div class="am-card-header">
+                <span class="am-card-title">Generated Strategy</span>
+                <span class="am-demo-badge"><i class="bi bi-info-circle"></i> AI Estimates (Unverified Market Data)</span>
+            </div>
+            <div class="am-card-body">
+                <div id="strategyOutput" class="am-ai-output">{{ strategies[0].strategy if strategies else 'Fill out your business details and click "Generate AI Strategy" to receive a customized marketing plan.' }}</div>
+            </div>
+        </div>
+
+        {% if strategies|length > 1 %}
+        <div class="am-card">
+            <div class="am-card-header"><span class="am-card-title">Previous Strategies</span></div>
+            <div class="am-card-body">
+                {% for st in strategies[1:] %}
+                    <div class="border-bottom pb-2 mb-2">
+                        <div class="small fw-bold">{{ st.business_name }} &bull; <span class="text-muted">{{ time_ago(st.created_at) }}</span></div>
+                        <div class="small text-muted text-truncate">{{ st.strategy[:140] }}...</div>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('bizSelect')?.addEventListener('change', function() {
+    const opt = this.options[this.selectedIndex];
+    document.getElementById('s_name').value     = opt.dataset.name || '';
+    document.getElementById('s_industry').value = opt.dataset.industry || '';
+    document.getElementById('s_location').value = opt.dataset.location || '';
+    document.getElementById('s_products').value = opt.dataset.products || '';
+    document.getElementById('s_audience').value = opt.dataset.audience || '';
+    document.getElementById('s_goals').value    = opt.dataset.goals || '';
+    document.getElementById('s_budget').value   = opt.dataset.budget || '0';
+});
+
+document.getElementById('strategyForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const btn = document.getElementById('genStrategyBtn');
+    const out = document.getElementById('strategyOutput');
+    setLoading(btn, true);
+    out.textContent = 'Analyzing your business and generating AI strategy...';
+
+    const data = Object.fromEntries(new FormData(this).entries());
+    const res  = await amFetch("{{ url_for('api_ai_strategy') }}", data);
+    setLoading(btn, false);
+
+    if (res.success) {
+        out.textContent = res.strategy;
+        showToast('AI Strategy generated and saved!', 'success');
+    } else {
+        out.textContent = res.error || 'Failed to generate strategy.';
+        showToast(res.error || 'Error generating strategy', 'danger');
+    }
+});
+</script>
+{% endblock %}
