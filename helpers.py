@@ -341,7 +341,7 @@ def create_safepay_checkout(amount: float, currency: str = 'PKR', order_id: str 
                 q['redirect_url'] = redirect_url
             if cancel_url:
                 q['cancel_url'] = cancel_url
-            checkout_url = f'{base}/components?{urlencode(q)}'
+            checkout_url = f'{base}/checkout/pay?{urlencode(q)}'
             return {'success': True, 'tracker': token, 'checkout_url': checkout_url}
         return {'success': False, 'error': data.get('status', {}).get('message', f'HTTP {resp.status_code}')}
     except Exception as exc:
