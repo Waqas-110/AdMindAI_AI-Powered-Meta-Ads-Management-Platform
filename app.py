@@ -167,6 +167,11 @@ def index():
     return render_template('index.html')
 
 
+@app.route('/favicon.ico')
+def favicon():
+    return redirect(url_for('static', filename='img/favicon.svg'))
+
+
 # ─── Authentication ───────────────────────────────────────────────────────────
 @app.route('/auth/login', methods=['GET', 'POST'])
 def login():
