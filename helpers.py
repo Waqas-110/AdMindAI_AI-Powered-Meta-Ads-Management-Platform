@@ -312,38 +312,72 @@ def verify_password(pw_hash: str, password: str) -> bool:
 
 
 def create_safepay_checkout(amount: float, currency: str = 'PKR', order_id: str = '', redirect_url: str = '', cancel_url: str = '') -> dict:
-    """Initialize a real Safepay Sandbox order and return tracker + checkout URL."""
+    """Initialize a real Safepay Sandbox v3 order + passport auth token (tbt) and return checkout URL."""
     from urllib.parse import urlencode
     api_key = os.environ.get('SAFEPAY_API_KEY', '').strip()
+    secret_key = os.environ.get('SAFEPAY_SECRET_KEY', '').strip()
     env = os.environ.get('SAFEPAY_ENV', 'sandbox').strip()
     base = 'https://sandbox.api.getsafepay.com' if env == 'sandbox' else 'https://api.getsafepay.com'
     if not api_key:
         return {'success': False, 'error': 'SAFEPAY_API_KEY is not configured.'}
     try:
-        resp = requests.post(
-            f'{base}/order/v1/init',
-            json={
-                'client': api_key,
-                'amount': int(round(float(amount))),
-                'currency': currency,
-                'environment': env,
-            },
-            headers={'Content-Type': 'application/json'},
-            timeout=15,
-        )
-        data = resp.json()
-        token = (data.get('data') or {}).get('token')
-        if resp.status_code == 200 and token:
-            q = {'beacon': token, 'env': env, 'source': 'custom'}
-            if order_id:
-                q['order_id'] = order_id
-            if redirect_url:
-                q['redirect_url'] = redirect_url
-            if cancel_url:
-                q['cancel_url'] = cancel_url
-            checkout_url = f'{base}/checkout/pay?{urlencode(q)}'
-            return {'success': True, 'tracker': token, 'checkout_url': checkout_url}
-        return {'success': False, 'error': data.get('status', {}).get('message', f'HTTP {resp.status_code}')}
+        tbt = ''
+        token = ''
+        if secret_key:
+            # 1) Fetch auth passport token (tbt) required by /checkout/pay
+            r_tbt = requests.post(
+                f'{base}/client/passport/v1/token',
+                headers={'X-SFPY-MERCHANT-SECRET': secret_key},
+                timeout=15,
+            )
+            if r_tbt.status_code in (200, 201):
+                tbt = (r_tbt.json() or {}).get('data') or ''
+
+            # 2) Create v3 payment tracker (amount in minor units / paisa)
+            r_v3 = requests.post(
+                f'{base}/order/payments/v3/',
+                json={
+                    'merchant_api_key': api_key,
+                    'intent': 'CYBERSOURCE',
+                    'mode': 'payment',
+                    'currency': currency,
+                    'amount': int(round(float(amount) * 100)),
+                },
+                headers={'X-SFPY-MERCHANT-SECRET': secret_key, 'Content-Type': 'application/json'},
+                timeout=15,
+            )
+            if r_v3.status_code in (200, 201):
+                token = (((r_v3.json() or {}).get('data') or {}).get('tracker') or {}).get('token') or ''
+
+        # Fallback to v1 init if v3 wasn't used
+        if not token:
+            resp = requests.post(
+                f'{base}/order/v1/init',
+                json={
+                    'client': api_key,
+                    'amount': int(round(float(amount))),
+                    'currency': currency,
+                    'environment': env,
+                },
+                headers={'Content-Type': 'application/json'},
+                timeout=15,
+            )
+            data = resp.json()
+            token = (data.get('data') or {}).get('token') or ''
+            if resp.status_code != 200 or not token:
+                return {'success': False, 'error': data.get('status', {}).get('message', f'HTTP {resp.status_code}')}
+
+        q = {'beacon': token, 'tracker': token, 'env': env, 'source': 'hosted'}
+        if tbt:
+            q['tbt'] = tbt
+        if order_id:
+            q['order_id'] = order_id
+        if redirect_url:
+            q['redirect_url'] = redirect_url
+        if cancel_url:
+            q['cancel_url'] = cancel_url
+        checkout_url = f'{base}/checkout/pay?{urlencode(q)}'
+        return {'success': True, 'tracker': token, 'checkout_url': checkout_url}
     except Exception as exc:
         return {'success': False, 'error': str(exc)}
 
