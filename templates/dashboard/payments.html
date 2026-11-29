@@ -4,7 +4,7 @@
     <div class="ds-card-body d-flex align-items-center gap-3 flex-wrap">
         <div class="ds-stat-icon ds-icon-purple"><i class="bi bi-credit-card-fill"></i></div>
         <div>
-            <div class="fw-bold">Payments & Billing</div>
+            <div class="fw-bold">Payments &amp; Billing</div>
             <div class="small text-muted">SafePay Sandbox — Test environment. No real money is charged.</div>
         </div>
         <span class="ds-badge" style="background:#FFFBEB;color:#92400E;border:1px solid #FDE68A;margin-left:auto;">
@@ -13,9 +13,25 @@
     </div>
 </div>
 
+<!-- Sandbox test card info -->
+<div class="ds-card mb-4" style="background:linear-gradient(135deg,rgba(108,71,255,0.06),rgba(168,85,247,0.03));border:1px solid rgba(108,71,255,0.2);">
+    <div class="ds-card-body d-flex align-items-start gap-3 flex-wrap">
+        <div class="ds-stat-icon ds-icon-purple" style="flex-shrink:0;"><i class="bi bi-shield-check"></i></div>
+        <div>
+            <div class="fw-semibold mb-1"><i class="bi bi-info-circle me-1 text-purple"></i>Sandbox Mode — Yeh demo payment hai. Koi real paise nahi katenge.</div>
+            <div class="small text-muted">
+                Test Card: <code class="text-purple fw-semibold">4111 1111 1111 1111</code> &nbsp;|&nbsp;
+                Exp: <code class="text-purple fw-semibold">12/26</code> &nbsp;|&nbsp;
+                CVV: <code class="text-purple fw-semibold">123</code>
+            </div>
+            <div class="small text-muted mt-1">Subscribe button click karne par SafePay Sandbox checkout page khulega jahan card details enter kar sakte hain.</div>
+        </div>
+    </div>
+</div>
+
 <!-- Payment Plans -->
 <div class="row g-4 mb-4">
-    <div class="col-md-4">
+    <div class="col-12 col-md-4">
         <div class="ds-card h-100">
             <div class="ds-card-body text-center p-4">
                 <div class="fw-bold text-muted small mb-1">Starter</div>
@@ -33,7 +49,7 @@
             </div>
         </div>
     </div>
-    <div class="col-md-4">
+    <div class="col-12 col-md-4">
         <div class="ds-card h-100" style="border-color:rgba(108,71,255,0.4);background:linear-gradient(135deg,rgba(108,71,255,0.03),rgba(168,85,247,0.02));">
             <div class="ds-card-body text-center p-4">
                 <div class="ds-ai-badge mb-2">Most Popular</div>
@@ -48,13 +64,14 @@
                     <li class="py-1"><i class="bi bi-check-circle-fill text-success me-2"></i>AI Optimization</li>
                     <li class="py-1"><i class="bi bi-check-circle-fill text-success me-2"></i>Priority Support</li>
                 </ul>
-                <button class="btn-purple d-block w-100 text-center py-2" style="border-radius:10px;" onclick="initPayment('pro', 4999)">
-                    <i class="bi bi-credit-card me-2"></i>Subscribe — Sandbox Pay
+                <button id="payProBtn" class="btn-purple d-block w-100 text-center py-2" style="border-radius:10px;" onclick="initPayment('pro', 4999)">
+                    <span id="payProBtnText"><i class="bi bi-credit-card me-2"></i>Subscribe — Sandbox Pay</span>
+                    <span id="payProBtnSpinner" style="display:none;"><span class="spinner-border spinner-border-sm me-2"></span>Opening SafePay...</span>
                 </button>
             </div>
         </div>
     </div>
-    <div class="col-md-4">
+    <div class="col-12 col-md-4">
         <div class="ds-card h-100">
             <div class="ds-card-body text-center p-4">
                 <div class="fw-bold text-muted small mb-1">Enterprise</div>
@@ -76,6 +93,11 @@
     </div>
 </div>
 
+<!-- Payment Error/Status Message -->
+<div id="paymentAlert" class="ds-card mb-4" style="display:none;border-left:4px solid #EF4444;">
+    <div class="ds-card-body" id="paymentAlertMsg"></div>
+</div>
+
 <!-- Transaction History -->
 <div class="ds-card">
     <div class="ds-card-header">
@@ -88,36 +110,32 @@
                 <tr>
                     <th>Date</th>
                     <th>Transaction ID</th>
-                    <th>Campaign</th>
                     <th>Ad Budget</th>
                     <th>Platform Fee</th>
                     <th>Total</th>
-                    <th>Gateway</th>
                     <th>Status</th>
                 </tr>
             </thead>
             <tbody>
                 {% if not payments %}
-                <tr><td colspan="8" class="text-center text-muted py-5">
+                <tr><td colspan="6" class="text-center text-muted py-5">
                     <i class="bi bi-receipt" style="font-size:2rem;opacity:.3;display:block;margin-bottom:.5rem;"></i>
                     No payment transactions yet.
                 </td></tr>
                 {% else %}
                 {% for p in payments %}
                 <tr>
-                    <td class="text-muted small">{{ time_ago(p.created_at) }}</td>
-                    <td><code style="font-size:.78rem;background:#F3F4F6;padding:.2rem .4rem;border-radius:4px;">{{ p.transaction_ref or '—' }}</code></td>
-                    <td>Campaign #{{ p.campaign_id or '—' }}</td>
+                    <td class="text-muted small text-nowrap">{{ time_ago(p.created_at) }}</td>
+                    <td><code style="font-size:.75rem;background:#F3F4F6;padding:.2rem .4rem;border-radius:4px;word-break:break-all;">{{ p.transaction_ref or '—' }}</code></td>
                     <td>{{ format_money(p.ad_budget, p.currency) }}</td>
                     <td>{{ format_money(p.platform_fee, p.currency) }}</td>
                     <td class="fw-bold">{{ format_money(p.total_amount, p.currency) }}</td>
-                    <td><span class="ds-badge ds-badge-draft">{{ p.gateway }}</span></td>
                     <td>
                         <span class="ds-badge {% if p.status == 'paid' %}ds-badge-active{% elif p.status == 'pending' %}ds-badge-paused{% else %}ds-badge-failed{% endif %}">
                             {{ p.status|capitalize }}
                         </span>
                         {% if p.status == 'pending' and p.transaction_ref %}
-                        <button class="btn btn-sm btn-link p-0 ms-2 text-purple" onclick="verifyPayment('{{ p.transaction_ref }}')">Verify</button>
+                        <button class="btn btn-sm btn-link p-0 ms-1 text-purple" onclick="verifyPayment('{{ p.transaction_ref }}')">Verify</button>
                         {% endif %}
                     </td>
                 </tr>
@@ -131,26 +149,50 @@
 
 {% block scripts %}
 <script>
+function showPaymentError(msg) {
+    const el = document.getElementById('paymentAlert');
+    document.getElementById('paymentAlertMsg').innerHTML = '<i class="bi bi-exclamation-triangle-fill me-2 text-danger"></i>' + msg;
+    el.style.display = 'block';
+    el.scrollIntoView({behavior:'smooth', block:'center'});
+}
+
 function initPayment(plan, amount) {
-    if (!confirm(`Initiate SafePay Sandbox payment of PKR ${amount.toLocaleString()} for the ${plan.toUpperCase()} plan?\n\nThis is a Sandbox environment — no real money will be charged.`)) return;
+    const btn = document.getElementById('payProBtn');
+    const txt = document.getElementById('payProBtnText');
+    const spin = document.getElementById('payProBtnSpinner');
+
+    // Show spinner
+    if (txt) txt.style.display = 'none';
+    if (spin) spin.style.display = 'inline';
+    if (btn) btn.disabled = true;
+    document.getElementById('paymentAlert').style.display = 'none';
+
     const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+
     fetch('/api/payment/initiate', {
         method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-CSRFToken': csrf
-        },
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
         body: JSON.stringify({ plan, amount, csrf_token: csrf })
     })
     .then(r => r.json())
     .then(data => {
+        if (txt) txt.style.display = 'inline';
+        if (spin) spin.style.display = 'none';
+        if (btn) btn.disabled = false;
+
         if (data.success && data.checkout_url) {
+            // Redirect to SafePay hosted checkout
             window.location.href = data.checkout_url;
         } else {
-            alert('❌ Payment Error: ' + (data.error || 'Unknown error'));
+            showPaymentError('SafePay Error: ' + (data.error || 'Unknown error. Please try again.'));
         }
     })
-    .catch(() => alert('Network error. Please try again.'));
+    .catch(err => {
+        if (txt) txt.style.display = 'inline';
+        if (spin) spin.style.display = 'none';
+        if (btn) btn.disabled = false;
+        showPaymentError('Connection error. Please check your internet and try again. (' + err.message + ')');
+    });
 }
 
 function verifyPayment(tracker) {
@@ -162,10 +204,10 @@ function verifyPayment(tracker) {
     })
     .then(r => r.json())
     .then(data => {
-        alert(data.message || data.error || 'Checked');
+        alert(data.message || data.error || 'Payment status checked.');
         if (data.status === 'paid') window.location.reload();
     })
-    .catch(() => alert('Network error.'));
+    .catch(() => showPaymentError('Network error while verifying. Please try again.'));
 }
 </script>
 {% endblock %}
