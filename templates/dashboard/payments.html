@@ -65,42 +65,8 @@
             </div>
         </div>
 
-        <!-- Payment Method Selection -->
+        <!-- Payment Action -->
         <div class="mt-4">
-            <div class="small fw-semibold text-muted mb-2 text-uppercase" style="letter-spacing:.5px;">
-                <i class="bi bi-credit-card me-1"></i>Payment Method
-            </div>
-            <div class="row g-2 mb-3">
-                <div class="col-12 col-sm-6">
-                    <div class="p-3 rounded-3 d-flex align-items-center gap-3" id="methodSandboxCard"
-                         style="border:2px solid #6C47FF;background:rgba(108,71,255,0.07);cursor:pointer;"
-                         onclick="selectMethod('sandbox')">
-                        <div style="width:38px;height:38px;background:#6C47FF;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-                            <i class="bi bi-shield-check text-white fs-5"></i>
-                        </div>
-                        <div>
-                            <div class="fw-semibold small">Sandbox Pay <span class="badge ms-1" style="background:#6C47FF;font-size:.65rem;">Recommended</span></div>
-                            <div class="text-muted" style="font-size:.75rem;">Test payment — instant confirmation, no card needed</div>
-                        </div>
-                        <i class="bi bi-check-circle-fill text-purple ms-auto" id="checkSandbox"></i>
-                    </div>
-                </div>
-                <div class="col-12 col-sm-6">
-                    <div class="p-3 rounded-3 d-flex align-items-center gap-3" id="methodSafepayCard"
-                         style="border:2px solid #E5E7EB;background:#F9FAFB;cursor:pointer;opacity:.6;"
-                         onclick="selectMethod('safepay')">
-                        <div style="width:38px;height:38px;background:#E5E7EB;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-                            <i class="bi bi-credit-card text-muted fs-5"></i>
-                        </div>
-                        <div>
-                            <div class="fw-semibold small text-muted">SafePay Card <span class="badge ms-1 bg-danger" style="font-size:.65rem;">Sandbox Bug</span></div>
-                            <div class="text-muted" style="font-size:.75rem;">External 3DS currently has server error on sandbox</div>
-                        </div>
-                        <i class="bi bi-circle text-muted ms-auto" id="checkSafepay"></i>
-                    </div>
-                </div>
-            </div>
-
             <button id="payInstantBtn" class="btn-purple px-4 py-3 w-100" style="border-radius:12px;font-size:1.05rem;"
                     onclick="completeSandboxPayment({{ pending_campaign.id if pending_campaign else 'null' }})">
                 <i class="bi bi-check-circle-fill me-2"></i>Confirm &amp; Launch Campaign
@@ -172,45 +138,6 @@
 <script>
 const CURRENCY = {{ (business.currency if business and business.currency else 'PKR') | tojson }};
 const CSRF = document.querySelector('meta[name="csrf-token"]')?.content || '';
-
-let selectedMethod = 'sandbox';
-
-function selectMethod(method) {
-    selectedMethod = method;
-    const sandboxCard = document.getElementById('methodSandboxCard');
-    const safepayCard = document.getElementById('methodSafepayCard');
-    const checkS = document.getElementById('checkSandbox');
-    const checkSP = document.getElementById('checkSafepay');
-    if (method === 'sandbox') {
-        sandboxCard.style.border = '2px solid #6C47FF';
-        sandboxCard.style.background = 'rgba(108,71,255,0.07)';
-        sandboxCard.style.opacity = '1';
-        safepayCard.style.border = '2px solid #E5E7EB';
-        safepayCard.style.background = '#F9FAFB';
-        safepayCard.style.opacity = '.6';
-        checkS.className = 'bi bi-check-circle-fill text-purple ms-auto';
-        checkSP.className = 'bi bi-circle text-muted ms-auto';
-        const btn = document.getElementById('payInstantBtn');
-        if (btn) {
-            btn.innerHTML = '<i class="bi bi-check-circle-fill me-2"></i>Confirm & Launch Campaign';
-            btn.onclick = () => completeSandboxPayment({{ pending_campaign.id if pending_campaign else 'null' }});
-        }
-    } else {
-        sandboxCard.style.border = '2px solid #E5E7EB';
-        sandboxCard.style.background = '#F9FAFB';
-        sandboxCard.style.opacity = '.6';
-        safepayCard.style.border = '2px solid #6C47FF';
-        safepayCard.style.background = 'rgba(108,71,255,0.07)';
-        safepayCard.style.opacity = '1';
-        checkS.className = 'bi bi-circle text-muted ms-auto';
-        checkSP.className = 'bi bi-check-circle-fill text-purple ms-auto';
-        const btn = document.getElementById('payInstantBtn');
-        if (btn) {
-            btn.innerHTML = '<i class="bi bi-box-arrow-up-right me-2"></i>Open SafePay Checkout (may have sandbox error)';
-            btn.onclick = () => initHostedPayment({{ pending_campaign.id if pending_campaign else 'null' }});
-        }
-    }
-}
 
 function fmtMoney(n) {
     return CURRENCY + ' ' + Math.round(n).toLocaleString();
