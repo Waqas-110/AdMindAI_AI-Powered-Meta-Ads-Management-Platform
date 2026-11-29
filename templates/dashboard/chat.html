@@ -50,12 +50,11 @@
         <div class="chat-msg chat-msg-ai" id="welcomeMsg">
             <div class="chat-avatar chat-avatar-ai"><i class="bi bi-robot"></i></div>
             <div class="chat-bubble chat-bubble-ai">
-                <p>Assalam o Alaikum! 👋 Main aapka <strong>AdMindAI Campaign Assistant</strong> hoon.</p>
-                <p>Yahan sirf aapki <strong>ad campaigns, strategy, aur uploaded photos/videos ke views &amp; suggestions</strong> par baat hogi.</p>
-                <p><strong>Shuru karne se pehle apni language select karein / Please choose your language first:</strong></p>
+                <p><strong>Welcome! Before we start creating your advertising campaign, which language would you prefer for our conversation?</strong></p>
+                <p class="small text-muted mb-2">I focus exclusively on Meta Ads campaigns, strategy, and analyzing your photos &amp; videos.</p>
                 <div class="chat-quick-replies" id="langSelectButtons">
                     <button type="button" class="chat-quick-btn chat-lang-btn" onclick="selectLanguage('en')">🇬🇧 English</button>
-                    <button type="button" class="chat-quick-btn chat-lang-btn" onclick="selectLanguage('ur')">🇵🇰 Urdu (Roman Urdu)</button>
+                    <button type="button" class="chat-quick-btn chat-lang-btn" onclick="selectLanguage('ur')">🇵🇰 اردو / Roman Urdu</button>
                 </div>
             </div>
         </div>
@@ -104,8 +103,13 @@ const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]')?.content ||
 const businessContext = {{ business_json | tojson if business_json else 'null' }};
 const userInitial = {{ (current_user.full_name[0]|upper if current_user and current_user.full_name else 'U') | tojson }};
 let conversationHistory = [];
-let selectedLanguage = ''; // 'en' or 'ur'
+let selectedLanguage = {{ (saved_language or '') | tojson }}; // 'en' or 'ur'
 let selectedMediaFiles = [];
+
+if (selectedLanguage) {
+    document.getElementById('pillEn')?.classList.toggle('active', selectedLanguage === 'en');
+    document.getElementById('pillUr')?.classList.toggle('active', selectedLanguage === 'ur');
+}
 
 const chatInput = document.getElementById('chatInput');
 chatInput?.addEventListener('input', function() {
@@ -124,6 +128,12 @@ function selectLanguage(lang, fromTopbar = false) {
     selectedLanguage = lang;
     document.getElementById('pillEn')?.classList.toggle('active', lang === 'en');
     document.getElementById('pillUr')?.classList.toggle('active', lang === 'ur');
+
+    fetch('/api/ai/set-language', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF_TOKEN },
+        body: JSON.stringify({ language: lang, csrf_token: CSRF_TOKEN })
+    }).catch(() => {});
 
     if (chatInput) {
         chatInput.placeholder = lang === 'ur'
@@ -345,6 +355,9 @@ async function sendMessage() {
         if (data.success) {
             appendMessage('ai', data.response);
             conversationHistory.push({ role: 'assistant', content: data.response });
+            if (data.strategy_ready) {
+                showGenerateStrategyButton();
+            }
         } else {
             appendMessage('ai', '⚠️ ' + (data.error || 'AI service temporarily unavailable. Please try again.'));
         }
@@ -353,6 +366,60 @@ async function sendMessage() {
         document.getElementById('chatSendBtn').disabled = false;
         appendMessage('ai', '⚠️ Network error. Please check your connection and try again.');
     }
+}
+
+function showGenerateStrategyButton() {
+    const container = document.getElementById('chatMessages');
+    const div = document.createElement('div');
+    div.className = 'chat-action-row';
+    div.innerHTML = `
+        <button type="button" class="chat-action-btn" onclick="generateFullStrategy(this)">
+            <i class="bi bi-lightbulb-fill me-2"></i>Generate Full Campaign Strategy
+        </button>`;
+    container.appendChild(div);
+    container.scrollTop = container.scrollHeight;
+}
+
+async function generateFullStrategy(btn) {
+    if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Generating Strategy…'; }
+    document.getElementById('chatTyping').style.display = 'flex';
+    try {
+        const res = await fetch('/api/ai/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF_TOKEN },
+            body: JSON.stringify({
+                message: 'Generate the complete structured campaign strategy now.',
+                language: selectedLanguage || 'en',
+                phase: 'strategy',
+                history: conversationHistory.slice(-10),
+                csrf_token: CSRF_TOKEN
+            })
+        });
+        const data = await res.json();
+        document.getElementById('chatTyping').style.display = 'none';
+        if (data.success) {
+            appendMessage('ai', data.response);
+            conversationHistory.push({ role: 'assistant', content: data.response });
+            const container = document.getElementById('chatMessages');
+            const div = document.createElement('div');
+            div.className = 'chat-action-row';
+            div.innerHTML = `
+                <a href="/dashboard/creatives" class="chat-action-btn">
+                    <i class="bi bi-images me-2"></i>Approve Strategy &amp; Upload Photos/Videos →
+                </a>
+                <button type="button" class="chat-quick-btn" onclick="document.getElementById('mediaUploadInput').click()">
+                    <i class="bi bi-upload me-1"></i>Upload Creatives Here
+                </button>`;
+            container.appendChild(div);
+            container.scrollTop = container.scrollHeight;
+        } else {
+            appendMessage('ai', '⚠️ ' + (data.error || 'Could not generate strategy.'));
+        }
+    } catch (e) {
+        document.getElementById('chatTyping').style.display = 'none';
+        appendMessage('ai', '⚠️ Network error while generating strategy.');
+    }
+    if (btn) btn.remove();
 }
 
 function sendQuick(text) {

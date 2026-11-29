@@ -18,7 +18,7 @@ from sqlalchemy import inspect, text
 
 from models import (
     db, utcnow, User, Business, Campaign, AdSet,
-    Advertisement, Keyword, AiRecommendation, ActivityLog, AiStrategy, Payment, ApiConnection
+    Advertisement, Keyword, AiRecommendation, ActivityLog, AiStrategy, Payment, ApiConnection, MediaAsset
 )
 from helpers import (
     sanitize, format_money, format_number, time_ago,
@@ -91,14 +91,68 @@ def ensure_columns():
         'users': [
             ('otp_code', 'VARCHAR(10)'),
             ('otp_expires', 'DATETIME'),
+            ('preferred_language', 'VARCHAR(10)'),
         ],
         'campaigns': [
             ('media_url', 'TEXT'),
             ('platform_fee', 'FLOAT DEFAULT 0'),
             ('payment_status', "VARCHAR(20) DEFAULT 'unpaid'"),
+            ('daily_budget', 'FLOAT DEFAULT 0'),
+            ('reach', 'INTEGER DEFAULT 0'),
+            ('link_clicks', 'INTEGER DEFAULT 0'),
+            ('leads', 'INTEGER DEFAULT 0'),
+            ('cpc', 'FLOAT DEFAULT 0'),
+            ('cpm', 'FLOAT DEFAULT 0'),
+            ('duration_days', 'INTEGER DEFAULT 7'),
+            ('target_age_min', 'INTEGER DEFAULT 18'),
+            ('target_age_max', 'INTEGER DEFAULT 65'),
+            ('target_locations', 'TEXT'),
+            ('audience_interests', 'TEXT'),
+            ('ai_strategy', 'TEXT'),
+            ('meta_campaign_id', 'VARCHAR(100)'),
+            ('last_synced', 'DATETIME'),
         ],
         'businesses': [
             ('logo_path', 'VARCHAR(500)'),
+            ('brand_icon_path', 'VARCHAR(500)'),
+            ('business_category', 'VARCHAR(150)'),
+            ('business_description', 'TEXT'),
+            ('target_country', 'VARCHAR(100)'),
+            ('target_city', 'VARCHAR(100)'),
+            ('business_email', 'VARCHAR(200)'),
+            ('contact_number', 'VARCHAR(50)'),
+            ('target_customer_type', 'VARCHAR(100)'),
+        ],
+        'advertisements': [
+            ('name', 'VARCHAR(255)'),
+            ('status', "VARCHAR(20) DEFAULT 'draft'"),
+            ('impressions', 'INTEGER DEFAULT 0'),
+            ('reach', 'INTEGER DEFAULT 0'),
+            ('clicks', 'INTEGER DEFAULT 0'),
+            ('link_clicks', 'INTEGER DEFAULT 0'),
+            ('ctr', 'FLOAT DEFAULT 0'),
+            ('cpc', 'FLOAT DEFAULT 0'),
+            ('cpm', 'FLOAT DEFAULT 0'),
+            ('leads', 'INTEGER DEFAULT 0'),
+            ('conversions', 'INTEGER DEFAULT 0'),
+            ('spend', 'FLOAT DEFAULT 0'),
+            ('meta_ad_id', 'VARCHAR(100)'),
+            ('last_synced', 'DATETIME'),
+        ],
+        'ai_recommendations': [
+            ('title', 'VARCHAR(255)'),
+            ('description', 'TEXT'),
+            ('severity', "VARCHAR(20) DEFAULT 'information'"),
+            ('ad_id', 'INTEGER'),
+        ],
+        'media_assets': [
+            ('ad_id', 'INTEGER'),
+            ('ai_headline', 'VARCHAR(255)'),
+            ('ai_primary_text', 'TEXT'),
+            ('ai_description', 'TEXT'),
+            ('ai_cta', 'VARCHAR(100)'),
+            ('ai_placement', 'VARCHAR(100)'),
+            ('ai_quality_feedback', 'TEXT'),
         ],
     }
     for table, cols in migrations.items():
@@ -106,7 +160,10 @@ def ensure_columns():
             existing = {c['name'] for c in inspector.get_columns(table)}
             for col_name, col_type in cols:
                 if col_name not in existing:
-                    db.session.execute(text(f'ALTER TABLE {table} ADD COLUMN {col_name} {col_type}'))
+                    try:
+                        db.session.execute(text(f'ALTER TABLE {table} ADD COLUMN {col_name} {col_type}'))
+                    except Exception:
+                        db.session.rollback()
     db.session.commit()
 
 
@@ -115,7 +172,9 @@ def init_db():
     db.create_all()
     ensure_columns()
     admin_email = 'admin@gmail.com'
-    if not User.query.filter_by(email=admin_email).first():
+    # Use raw SQL to check for admin since model may have new columns not yet in DB
+    result = db.session.execute(text("SELECT id FROM users WHERE email = :e"), {'e': admin_email}).fetchone()
+    if not result:
         admin = User(
             full_name='Admin',
             email=admin_email,
@@ -166,6 +225,28 @@ def restrict_admin_to_admin_panel():
     if is_logged_in() and is_admin():
         if request.path.startswith('/dashboard') or request.path.startswith('/onboarding'):
             return redirect(url_for('admin_index'))
+
+
+@app.before_request
+def enforce_business_profile_first():
+    """Redirect users to Business Profile creation if they don't have one yet."""
+    if not is_logged_in() or is_admin():
+        return
+    allowed = (
+        '/dashboard/business', '/assets/', '/auth/', '/api/auth/',
+        '/favicon', '/logout',
+    )
+    if any(request.path.startswith(p) for p in allowed):
+        return
+    if request.path.startswith('/dashboard') or request.path.startswith('/onboarding'):
+        uid = session.get('user_id')
+        if uid:
+            has_biz = db.session.execute(
+                text("SELECT id FROM businesses WHERE user_id = :u LIMIT 1"), {'u': uid}
+            ).fetchone()
+            if not has_biz:
+                flash('Please create your Business Profile first before using the platform.', 'info')
+                return redirect(url_for('dashboard_business'))
 
 
 @app.route('/')
@@ -619,11 +700,18 @@ def dashboard_business():
             return redirect(url_for('dashboard_business'))
 
         name = sanitize(request.form.get('business_name', ''), 200)
+        category = sanitize(request.form.get('business_category', ''), 150)
         industry = sanitize(request.form.get('industry', ''), 100)
+        description = sanitize(request.form.get('business_description', ''), 2000)
         location = sanitize(request.form.get('location', ''), 200)
         website = sanitize(request.form.get('website_url', ''), 500)
         products = sanitize(request.form.get('products_services', ''), 1500)
         audience = sanitize(request.form.get('target_audience', ''), 1000)
+        target_country = sanitize(request.form.get('target_country', ''), 100)
+        target_city = sanitize(request.form.get('target_city', ''), 100)
+        biz_email = sanitize(request.form.get('business_email', ''), 200)
+        contact = sanitize(request.form.get('contact_number', ''), 50)
+        customer_type = sanitize(request.form.get('target_customer_type', ''), 100)
         goals = sanitize(request.form.get('marketing_goals', ''), 1000)
         budget = max(0.0, float(request.form.get('monthly_budget') or 0))
         currency = sanitize(request.form.get('currency', 'PKR'), 10)
@@ -636,35 +724,70 @@ def dashboard_business():
             if not re.match(r'^https?://', website, re.IGNORECASE):
                 website = 'https://' + website
             if not re.match(r'^https?://[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}', website):
-                flash('Please enter a valid Website URL (e.g. example.com or https://example.com).', 'danger')
+                flash('Please enter a valid Website URL.', 'danger')
                 return redirect(url_for('dashboard_business'))
+
+        # Handle logo upload
+        logo_name = ''
+        logo_file = request.files.get('logo')
+        if logo_file and logo_file.filename and allowed_file(logo_file.filename):
+            ext = logo_file.filename.rsplit('.', 1)[1].lower()
+            logo_name = f"logo_{uid}_{secrets.token_hex(4)}.{ext}"
+            logo_file.save(os.path.join(app.config['UPLOAD_FOLDER'], logo_name))
+
+        # Handle brand icon upload
+        icon_name = ''
+        icon_file = request.files.get('brand_icon')
+        if icon_file and icon_file.filename and allowed_file(icon_file.filename):
+            ext = icon_file.filename.rsplit('.', 1)[1].lower()
+            icon_name = f"icon_{uid}_{secrets.token_hex(4)}.{ext}"
+            icon_file.save(os.path.join(app.config['UPLOAD_FOLDER'], icon_name))
 
         if edit_id:
             biz = Business.query.filter_by(id=edit_id, user_id=uid).first()
             if biz:
                 biz.business_name = name
+                biz.business_category = category
                 biz.industry = industry
+                biz.business_description = description
                 biz.location = location
                 biz.website_url = website
                 biz.products_services = products
                 biz.target_audience = audience
+                biz.target_country = target_country
+                biz.target_city = target_city
+                biz.business_email = biz_email
+                biz.contact_number = contact
+                biz.target_customer_type = customer_type
                 biz.marketing_goals = goals
                 biz.monthly_budget = budget
                 biz.currency = currency
+                if logo_name:
+                    biz.logo_path = logo_name
+                if icon_name:
+                    biz.brand_icon_path = icon_name
                 db.session.commit()
                 log_activity(uid, 'business_updated', f'Updated business: {name}')
                 flash('Business profile updated!', 'success')
         else:
             biz = Business(
-                user_id=uid, business_name=name, industry=industry,
+                user_id=uid, business_name=name, business_category=category,
+                industry=industry, business_description=description,
                 location=location, website_url=website, products_services=products,
-                target_audience=audience, marketing_goals=goals,
-                monthly_budget=budget, currency=currency,
+                target_audience=audience, target_country=target_country,
+                target_city=target_city, business_email=biz_email,
+                contact_number=contact, target_customer_type=customer_type,
+                marketing_goals=goals, monthly_budget=budget, currency=currency,
             )
+            if logo_name:
+                biz.logo_path = logo_name
+            if icon_name:
+                biz.brand_icon_path = icon_name
             db.session.add(biz)
             db.session.commit()
             log_activity(uid, 'business_created', f'Created business: {name}')
-            flash('Business profile saved to database!', 'success')
+            flash('Business profile saved! Now go to AI Campaign Assistant.', 'success')
+            return redirect(url_for('dashboard_chat'))
         return redirect(url_for('dashboard_business'))
 
     businesses = Business.query.filter_by(user_id=uid).order_by(Business.id.desc()).all()
@@ -672,12 +795,15 @@ def dashboard_business():
     if request.args.get('edit'):
         editing = Business.query.filter_by(id=int(request.args['edit']), user_id=uid).first()
 
+    is_first_time = len(businesses) == 0
+
     return render_template(
         'dashboard/business.html',
         page_title='Business Profile',
         active_nav='business',
         businesses=businesses,
         editing=editing,
+        is_first_time=is_first_time,
     )
 
 
@@ -1710,6 +1836,8 @@ def api_onboarding_launch():
 def dashboard_chat():
     uid = session['user_id']
     business = Business.query.filter_by(user_id=uid).order_by(Business.id.desc()).first()
+    user = db.session.get(User, uid)
+    saved_language = getattr(user, 'preferred_language', None) if user else None
     business_json = None
     if business:
         business_json = {
@@ -1718,17 +1846,39 @@ def dashboard_chat():
             'industry': business.industry or '',
             'products_services': business.products_services or '',
             'target_audience': business.target_audience or '',
+            'target_country': getattr(business, 'target_country', '') or '',
+            'target_city': getattr(business, 'target_city', '') or '',
             'monthly_budget': float(business.monthly_budget or 0),
             'currency': business.currency or 'PKR',
             'marketing_goals': business.marketing_goals or '',
         }
     return render_template(
         'dashboard/chat.html',
-        page_title='AI Assistant',
+        page_title='AI Campaign Assistant',
         active_nav='chat',
         business=business,
         business_json=business_json,
+        saved_language=saved_language,
     )
+
+
+@app.route('/api/ai/set-language', methods=['POST'])
+@login_required
+def api_set_language():
+    uid = session['user_id']
+    data = request.get_json(silent=True) or {}
+    if not verify_csrf_soft():
+        return jsonify({'error': 'Invalid CSRF token.'}), 403
+    lang = sanitize(data.get('language', ''), 10).lower()
+    if lang in ('en', 'ur'):
+        user = db.session.get(User, uid)
+        if user:
+            try:
+                user.preferred_language = lang
+                db.session.commit()
+            except Exception:
+                db.session.rollback()
+    return jsonify({'success': True})
 
 
 @app.route('/api/ai/chat', methods=['POST'])
@@ -1736,6 +1886,98 @@ def dashboard_chat():
 def api_ai_chat():
     uid = session['user_id']
     data = request.get_json(silent=True) or {}
+
+    if not verify_csrf_soft():
+        return jsonify({'error': 'Invalid CSRF token. Please refresh.'}), 403
+
+    user_message = sanitize(data.get('message', ''), 1500)
+    history = data.get('history', [])
+    language = sanitize(data.get('language', 'auto'), 10).lower()
+    phase = sanitize(data.get('phase', 'chat'), 30)
+
+    if not user_message:
+        return jsonify({'error': 'Please enter a message.'}), 400
+
+    business = Business.query.filter_by(user_id=uid).order_by(Business.id.desc()).first()
+    if not business:
+        msg = (
+            "Pehle apni **Business Profile** banayein! Sidebar mein 'Business Profile' par click karein."
+            if language == 'ur'
+            else "Please create your **Business Profile** first. Click 'Business Profile' in the sidebar."
+        )
+        return jsonify({'success': True, 'response': msg, 'require_business': True})
+
+    biz_context = (
+        f"Business: {business.business_name} | "
+        f"Category: {getattr(business,'business_category','') or business.industry or 'N/A'} | "
+        f"Products/Services: {business.products_services or 'N/A'} | "
+        f"Target Audience: {business.target_audience or 'N/A'} | "
+        f"Country: {getattr(business,'target_country','') or 'Pakistan'} | "
+        f"City: {getattr(business,'target_city','') or 'N/A'} | "
+        f"Budget: {business.monthly_budget} {business.currency}/month | "
+        f"Goals: {business.marketing_goals or 'N/A'}"
+    )
+
+    if language == 'ur':
+        lang_rule = ("CRITICAL LANGUAGE RULE: Respond 100% in Roman Urdu (Urdu in English script). "
+                     "Only use English for technical terms like CTR, CPM, Reels, CTA.")
+    else:
+        lang_rule = "Respond in clear, professional English only."
+
+    if phase == 'strategy':
+        system_prompt = (
+            "You are AdMindAI — an expert Meta Ads Campaign Strategist. "
+            "Generate a COMPLETE, STRUCTURED campaign strategy in this EXACT format:\n\n"
+            "**Campaign Name:** [name]\n"
+            "**Campaign Objective:** [awareness/traffic/leads/sales]\n"
+            "**Campaign Strategy:** [2-3 sentence overview]\n"
+            "**Target Audience:** [detailed]\n"
+            "**Target Locations:** [country/city]\n"
+            "**Age Group:** [min-max]\n"
+            "**Audience Interests:** [comma-separated]\n"
+            "**Daily Budget:** [amount with currency]\n"
+            "**Total Budget:** [amount]\n"
+            "**Campaign Duration:** [X days]\n"
+            "**Number of Ad Sets:** [number]\n"
+            "**Number of Ads:** [number]\n"
+            "**Ad Headlines:** [3 options]\n"
+            "**Primary Text:** [compelling copy, 2-3 sentences]\n"
+            "**Ad Description:** [short description]\n"
+            "**CTA Recommendation:** [Shop Now / Learn More / Send Message]\n\n"
+            f"{lang_rule}\n\nBUSINESS CONTEXT:\n{biz_context}"
+        )
+    else:
+        system_prompt = (
+            "You are AdMindAI — a Meta Ads Campaign Assistant. "
+            "ONLY discuss Meta Ads campaigns, strategy, ad copy, targeting, creatives, and budgets. "
+            "Refuse off-topic questions politely and redirect to campaign creation.\n\n"
+            "CAMPAIGN INFO TO COLLECT (one question at a time):\n"
+            "1. Product/service to advertise\n2. Campaign objective\n3. Target audience\n"
+            "4. Target country/city\n5. Age group\n6. Budget\n7. Campaign duration\n"
+            "8. Product USP / what makes it special\n9. Any offers or promotions\n10. Expected results\n\n"
+            "When you have enough info (5+ answers), say: 'Great! I have enough information. Click **Generate Strategy** below to get your complete campaign plan.'\n\n"
+            f"{lang_rule}\n\nBUSINESS CONTEXT (skip questions already answered):\n{biz_context}"
+        )
+
+    messages = [{'role': 'system', 'content': system_prompt}]
+    for h in history[-10:]:
+        role = h.get('role', 'user')
+        content = sanitize(h.get('content', ''), 1000)
+        if role in ('user', 'assistant') and content:
+            messages.append({'role': role, 'content': content})
+    messages.append({'role': 'user', 'content': user_message})
+
+    result = call_groq_messages(messages, temperature=0.7, max_tokens=1400)
+    if result['success']:
+        ai_response = result['content']
+        # Detect if AI says to generate strategy
+        strategy_ready = any(phrase in ai_response.lower() for phrase in [
+            'generate strategy', 'click generate', 'enough information', 'complete campaign plan'
+        ])
+        log_activity(uid, 'ai_chat', f'Campaign chat: {user_message[:50]}…')
+        return jsonify({'success': True, 'response': ai_response, 'strategy_ready': strategy_ready})
+    return jsonify({'error': result['content']}), 502
+
 
     # Accept CSRF from JSON body or header
     csrf_ok = verify_csrf_soft()
@@ -2018,6 +2260,206 @@ def api_payment_verify():
         'safepay_state': res.get('state', 'PENDING'),
         'message': f"Safepay status is {res.get('state', 'PENDING')}. Complete checkout first.",
     })
+
+
+# ─── Creative Library ─────────────────────────────────────────────────────────
+@app.route('/dashboard/creatives')
+@login_required
+def dashboard_creatives():
+    uid = session['user_id']
+    assets = MediaAsset.query.filter_by(user_id=uid).order_by(MediaAsset.id.desc()).all()
+    campaigns = Campaign.query.filter_by(user_id=uid).order_by(Campaign.id.desc()).all()
+    return render_template(
+        'dashboard/creatives.html',
+        page_title='Creative Library',
+        active_nav='creatives',
+        assets=assets,
+        campaigns=campaigns,
+    )
+
+
+@app.route('/api/creative/upload', methods=['POST'])
+@login_required
+def api_creative_upload():
+    uid = session['user_id']
+    if not verify_csrf_soft():
+        return jsonify({'error': 'Invalid CSRF token.'}), 403
+
+    business = Business.query.filter_by(user_id=uid).order_by(Business.id.desc()).first()
+    if not business:
+        return jsonify({'error': 'Please create your Business Profile first.'}), 400
+
+    campaign_id = request.form.get('campaign_id') or None
+    if campaign_id:
+        campaign_id = int(campaign_id)
+
+    uploaded_files = request.files.getlist('files')
+    if not uploaded_files:
+        return jsonify({'error': 'Please select at least one file.'}), 400
+
+    video_exts = {'mp4', 'mov', 'webm'}
+    saved = []
+    skipped = []
+    for f in uploaded_files[:10]:
+        if not f or not f.filename:
+            continue
+        if not allowed_file(f.filename):
+            skipped.append(f.filename)
+            continue
+        ext = f.filename.rsplit('.', 1)[1].lower()
+        media_type = 'video' if ext in video_exts else 'image'
+        safe_name = f"creative_{uid}_{secrets.token_hex(6)}.{ext}"
+        save_path = os.path.join(app.config['UPLOAD_FOLDER'], safe_name)
+        f.save(save_path)
+        size_b = os.path.getsize(save_path)
+
+        asset = MediaAsset(
+            user_id=uid,
+            campaign_id=campaign_id,
+            filename=safe_name,
+            original_name=sanitize(f.filename, 200),
+            file_type=media_type,
+            file_size=size_b,
+        )
+        db.session.add(asset)
+        db.session.flush()
+
+        # AI creative analysis
+        biz_ctx = (
+            f"Business: {business.business_name} | "
+            f"Products: {business.products_services or 'General'} | "
+            f"Audience: {business.target_audience or 'General'} | "
+            f"Goals: {business.marketing_goals or 'Sales'}"
+        )
+        lang = sanitize(request.form.get('language', 'en'), 10).lower()
+        lang_rule = "Respond in Roman Urdu." if lang == 'ur' else "Respond in English."
+        prompt = (
+            f"{biz_ctx}\n\nCreative: [{media_type.upper()}] {f.filename}\n\n"
+            "Provide EXACTLY in this format:\n"
+            "HEADLINE: [single compelling headline, max 40 chars]\n"
+            "PRIMARY_TEXT: [compelling ad copy, 2 sentences]\n"
+            "DESCRIPTION: [short description, 1 sentence]\n"
+            "CTA: [one of: Shop Now / Learn More / Send Message / Sign Up / Watch More]\n"
+            "PLACEMENT: [best Meta placement: Reels / Stories / Feed / All]\n"
+            "QUALITY: [one sentence of creative quality feedback and improvement tip]\n"
+        )
+        ai_res = call_groq_messages([
+            {'role': 'system', 'content': f"You are a Meta Ads creative expert. {lang_rule}"},
+            {'role': 'user', 'content': prompt},
+        ], temperature=0.65, max_tokens=350)
+
+        if ai_res['success']:
+            raw = ai_res['content']
+            def extract(key, text):
+                for line in text.splitlines():
+                    if line.startswith(key + ':'):
+                        return line[len(key)+1:].strip()
+                return ''
+            asset.ai_headline = extract('HEADLINE', raw)[:255]
+            asset.ai_primary_text = extract('PRIMARY_TEXT', raw)
+            asset.ai_description = extract('DESCRIPTION', raw)
+            asset.ai_cta = extract('CTA', raw)[:100]
+            asset.ai_placement = extract('PLACEMENT', raw)[:100]
+            asset.ai_quality_feedback = extract('QUALITY', raw)
+
+        saved.append({
+            'id': asset.id,
+            'filename': safe_name,
+            'original_name': sanitize(f.filename, 200),
+            'type': media_type,
+            'size_kb': round(size_b / 1024, 1),
+            'url': url_for('static', filename=f'uploads/{safe_name}') if not IS_VERCEL else '',
+            'ai_headline': asset.ai_headline or '',
+            'ai_primary_text': asset.ai_primary_text or '',
+            'ai_description': asset.ai_description or '',
+            'ai_cta': asset.ai_cta or 'Learn More',
+            'ai_placement': asset.ai_placement or 'Feed',
+            'ai_quality_feedback': asset.ai_quality_feedback or '',
+        })
+
+    db.session.commit()
+    log_activity(uid, 'creative_uploaded', f'Uploaded {len(saved)} creative(s)')
+    return jsonify({'success': True, 'files': saved, 'skipped': skipped})
+
+
+@app.route('/api/creative/delete', methods=['POST'])
+@login_required
+def api_creative_delete():
+    uid = session['user_id']
+    if not verify_csrf_soft():
+        return jsonify({'error': 'Invalid CSRF token.'}), 403
+    data = request.get_json(silent=True) or {}
+    asset_id = data.get('id')
+    if asset_id:
+        asset = MediaAsset.query.filter_by(id=asset_id, user_id=uid).first()
+        if asset:
+            try:
+                os.remove(os.path.join(app.config['UPLOAD_FOLDER'], asset.filename))
+            except Exception:
+                pass
+            db.session.delete(asset)
+            db.session.commit()
+    return jsonify({'success': True})
+
+
+# ─── AI Warnings & Recommendations ────────────────────────────────────────────
+@app.route('/dashboard/warnings')
+@login_required
+def dashboard_warnings():
+    uid = session['user_id']
+    # Pull all campaigns + their ads
+    campaigns = Campaign.query.filter_by(user_id=uid).order_by(Campaign.id.desc()).all()
+    ads = Advertisement.query.filter_by(user_id=uid).order_by(Advertisement.id.desc()).all()
+    ads_by_camp = {}
+    for ad in ads:
+        ads_by_camp.setdefault(ad.campaign_id, []).append(ad)
+
+    warnings = []
+    suggestions = []
+
+    for c in campaigns:
+        impr = int(c.impressions or 0)
+        clicks = int(c.clicks or 0)
+        spend = float(c.spend or 0)
+        budget = float(c.budget or 0)
+        ctr = round((clicks / impr) * 100, 2) if impr > 0 else 0
+        camp_name = c.name
+
+        # Campaign-level warnings
+        if c.status == 'draft':
+            warnings.append({'title': 'Ad Not Launched', 'description': f'"{camp_name}" is still in Draft. It is not delivering any impressions or clicks.', 'campaign': camp_name, 'severity': 'information', 'solution': 'Activate the campaign to start running ads.'})
+        elif c.status == 'paused':
+            warnings.append({'title': 'Campaign Paused', 'description': f'"{camp_name}" is paused — no impressions or clicks.', 'campaign': camp_name, 'severity': 'warning', 'solution': 'Resume the campaign or review why it was paused.'})
+        elif impr == 0 and c.status == 'active':
+            warnings.append({'title': 'Zero Views — Not Delivering', 'description': f'"{camp_name}" is active but has 0 impressions. Meta may not be delivering it.', 'campaign': camp_name, 'severity': 'critical', 'solution': 'Check audience size, budget, and ad creative. Try broadening targeting.'})
+        elif budget > 0 and spend >= budget * 0.9:
+            warnings.append({'title': 'Budget Nearly Exhausted', 'description': f'"{camp_name}" has spent {round(spend/budget*100)}% of its budget.', 'campaign': camp_name, 'severity': 'warning', 'solution': 'Increase budget or pause to prevent abrupt stop.'})
+
+        if impr > 500 and ctr < 1.0:
+            warnings.append({'title': 'Low CTR', 'description': f'"{camp_name}" has a CTR of only {ctr}% — below the 1% healthy threshold.', 'campaign': camp_name, 'severity': 'warning', 'solution': 'Test a new creative, improve the headline, or narrow the audience.'})
+
+        # AI Suggestions
+        if not c.media_url:
+            suggestions.append({'title': 'Upload a Creative', 'description': f'"{camp_name}" has no photo or video. Ads with visuals get up to 3x more views.', 'campaign': camp_name, 'action': 'Go to Creative Library and upload images or videos.'})
+        elif ctr < 1.5 and impr > 100:
+            suggestions.append({'title': 'Improve Ad Creative', 'description': f'CTR is low ({ctr}%). Try a new video with a strong 3-second hook or a brighter product photo.', 'campaign': camp_name, 'action': 'Upload a new creative and A/B test it.'})
+        elif c.status in ('draft', 'paused'):
+            suggestions.append({'title': 'Activate Campaign', 'description': f'"{camp_name}" is not running. Launch it with a clear CTA to start getting results.', 'campaign': camp_name, 'action': 'Go to Campaigns and change status to Active.'})
+        else:
+            suggestions.append({'title': 'Scale Winning Ad', 'description': f'"{camp_name}" is performing. Consider duplicating to a broader lookalike audience.', 'campaign': camp_name, 'action': 'Duplicate the ad set with a 2% lookalike audience.'})
+
+    # Existing DB recommendations
+    db_recs = AiRecommendation.query.filter_by(user_id=uid, status='pending').order_by(AiRecommendation.id.desc()).limit(10).all()
+
+    return render_template(
+        'dashboard/warnings.html',
+        page_title='AI Warnings & Recommendations',
+        active_nav='warnings',
+        warnings=warnings,
+        suggestions=suggestions,
+        db_recs=db_recs,
+        campaign_count=len(campaigns),
+    )
 
 
 # ─── Settings ─────────────────────────────────────────────────────────────────

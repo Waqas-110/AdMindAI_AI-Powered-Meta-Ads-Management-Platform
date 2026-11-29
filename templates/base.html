@@ -58,41 +58,37 @@
                 <i class="bi bi-grid-1x2-fill"></i> <span>Dashboard</span>
             </a>
 
-            <div class="dash-nav-section">AI Tools</div>
-            <a href="{{ url_for('dashboard_chat') }}" class="dash-nav-link {{ 'active' if active_nav == 'chat' else '' }}">
-                <i class="bi bi-chat-dots-fill"></i> <span>AI Assistant</span>
-                <span class="dash-nav-badge">AI</span>
-            </a>
-            <a href="{{ url_for('dashboard_strategy') }}" class="dash-nav-link {{ 'active' if active_nav == 'strategy' else '' }}">
-                <i class="bi bi-lightbulb-fill"></i> <span>AI Strategy</span>
-            </a>
-            <a href="{{ url_for('dashboard_keywords') }}" class="dash-nav-link {{ 'active' if active_nav == 'keywords' else '' }}">
-                <i class="bi bi-search"></i> <span>Keywords</span>
-            </a>
-            <a href="{{ url_for('dashboard_adcopy') }}" class="dash-nav-link {{ 'active' if active_nav == 'adcopy' else '' }}">
-                <i class="bi bi-stars"></i> <span>Ad Copy</span>
-            </a>
-
             <div class="dash-nav-section">Business</div>
             <a href="{{ url_for('dashboard_business') }}" class="dash-nav-link {{ 'active' if active_nav == 'business' else '' }}">
                 <i class="bi bi-building-fill"></i> <span>Business Profile</span>
             </a>
 
-            <div class="dash-nav-section">Campaigns</div>
-            <a href="{{ url_for('dashboard_campaigns') }}" class="dash-nav-link {{ 'active' if active_nav == 'campaigns' else '' }}">
-                <i class="bi bi-megaphone-fill"></i> <span>Campaigns</span>
+            <div class="dash-nav-section">AI Campaign Assistant</div>
+            <a href="{{ url_for('dashboard_chat') }}" class="dash-nav-link {{ 'active' if active_nav == 'chat' else '' }}">
+                <i class="bi bi-chat-dots-fill"></i> <span>AI Campaign Chat</span>
+                <span class="dash-nav-badge">AI</span>
             </a>
-            <a href="{{ url_for('dashboard_optimization') }}" class="dash-nav-link {{ 'active' if active_nav == 'optimization' else '' }}">
-                <i class="bi bi-robot"></i> <span>AI Optimization</span>
+
+            <div class="dash-nav-section">Campaigns & Creatives</div>
+            <a href="{{ url_for('dashboard_campaigns') }}" class="dash-nav-link {{ 'active' if active_nav == 'campaigns' else '' }}">
+                <i class="bi bi-megaphone-fill"></i> <span>My Campaigns</span>
+            </a>
+            <a href="{{ url_for('dashboard_creatives') }}" class="dash-nav-link {{ 'active' if active_nav == 'creatives' else '' }}">
+                <i class="bi bi-images"></i> <span>Creative Library</span>
+            </a>
+
+            <div class="dash-nav-section">AI Intelligence</div>
+            <a href="{{ url_for('dashboard_warnings') }}" class="dash-nav-link {{ 'active' if active_nav == 'warnings' else '' }}">
+                <i class="bi bi-exclamation-triangle-fill"></i> <span>AI Warnings</span>
                 {% if pending_recs_count is defined and pending_recs_count > 0 %}
                 <span class="dash-nav-count">{{ pending_recs_count }}</span>
                 {% endif %}
             </a>
+
+            <div class="dash-nav-section">Account</div>
             <a href="{{ url_for('dashboard_integrations') }}" class="dash-nav-link {{ 'active' if active_nav == 'integrations' else '' }}">
                 <i class="bi bi-plug-fill"></i> <span>Integrations</span>
             </a>
-
-            <div class="dash-nav-section">Account</div>
             <a href="{{ url_for('dashboard_payments') }}" class="dash-nav-link {{ 'active' if active_nav == 'payments' else '' }}">
                 <i class="bi bi-credit-card-fill"></i> <span>Payments</span>
             </a>

@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block content %}
+
+<!-- Summary -->
+<div class="row g-3 mb-4">
+    <div class="col-sm-4">
+        <div class="ds-stat-card">
+            <div class="ds-stat-icon ds-icon-orange"><i class="bi bi-exclamation-triangle-fill"></i></div>
+            <div class="ds-stat-body">
+                <div class="ds-stat-value">{{ warnings|length }}</div>
+                <div class="ds-stat-label">Active Warnings</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-4">
+        <div class="ds-stat-card">
+            <div class="ds-stat-icon ds-icon-purple"><i class="bi bi-stars"></i></div>
+            <div class="ds-stat-body">
+                <div class="ds-stat-value">{{ suggestions|length }}</div>
+                <div class="ds-stat-label">AI Suggestions</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-4">
+        <div class="ds-stat-card">
+            <div class="ds-stat-icon ds-icon-blue"><i class="bi bi-megaphone-fill"></i></div>
+            <div class="ds-stat-body">
+                <div class="ds-stat-value">{{ campaign_count }}</div>
+                <div class="ds-stat-label">Campaigns Analyzed</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Warnings -->
+<div class="ds-card mb-4">
+    <div class="ds-card-header">
+        <span class="ds-card-title"><i class="bi bi-exclamation-triangle-fill me-2 text-warning"></i>AI Campaign Health Warnings</span>
+    </div>
+    <div class="ds-card-body">
+        {% if not warnings %}
+        <div class="ds-empty py-4">
+            <i class="bi bi-check-circle-fill" style="color:#10B981;font-size:2.5rem;"></i>
+            <h6 class="mt-3">No Active Warnings</h6>
+            <p class="text-muted small">All your campaigns look healthy! Keep monitoring regularly.</p>
+        </div>
+        {% else %}
+        <div class="d-flex flex-column gap-3">
+            {% for w in warnings %}
+            <div class="warn-card warn-{{ w.severity }}">
+                <div class="warn-left">
+                    <i class="bi bi-{{ 'x-octagon-fill' if w.severity == 'critical' else ('exclamation-triangle-fill' if w.severity == 'warning' else 'info-circle-fill') }} warn-icon"></i>
+                </div>
+                <div class="warn-body">
+                    <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
+                        <span class="fw-bold">{{ w.title }}</span>
+                        <span class="warn-severity-badge warn-sev-{{ w.severity }}">{{ w.severity|capitalize }}</span>
+                        <span class="text-muted small">· {{ w.campaign }}</span>
+                    </div>
+                    <p class="small mb-1">{{ w.description }}</p>
+                    <div class="warn-solution">
+                        <i class="bi bi-lightbulb-fill me-1 text-purple"></i>
+                        <strong>Recommended Fix:</strong> {{ w.solution }}
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- AI Suggestions -->
+<div class="ds-card mb-4">
+    <div class="ds-card-header">
+        <span class="ds-card-title"><i class="bi bi-stars me-2 text-purple"></i>AI Performance Suggestions</span>
+    </div>
+    <div class="ds-card-body">
+        {% if not suggestions %}
+        <div class="ds-empty py-4">
+            <i class="bi bi-stars" style="color:#6C47FF;font-size:2rem;"></i>
+            <h6 class="mt-3">No Suggestions Yet</h6>
+            <p class="text-muted small">Create campaigns to get personalized AI recommendations.</p>
+        </div>
+        {% else %}
+        <div class="row g-3">
+            {% for s in suggestions %}
+            <div class="col-sm-6 col-xl-4">
+                <div class="sugg-card">
+                    <div class="sugg-icon"><i class="bi bi-stars"></i></div>
+                    <div class="sugg-title">{{ s.title }}</div>
+                    <div class="small text-muted mb-2">{{ s.description }}</div>
+                    <div class="sugg-action">
+                        <i class="bi bi-arrow-right-circle me-1"></i>{{ s.action }}
+                    </div>
+                    <div class="small text-muted mt-1"><i class="bi bi-megaphone me-1"></i>{{ s.campaign }}</div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<style>
+.warn-card {
+    display: flex; gap: 1rem; padding: 1rem 1.1rem; border-radius: 12px; align-items: flex-start;
+}
+.warn-critical { background: #FEF2F2; border: 1px solid #FECACA; }
+.warn-warning { background: #FFFBEB; border: 1px solid #FDE68A; }
+.warn-information { background: #EFF6FF; border: 1px solid #BFDBFE; }
+.warn-left { flex-shrink: 0; margin-top: 2px; }
+.warn-icon { font-size: 1.3rem; }
+.warn-critical .warn-icon { color: #DC2626; }
+.warn-warning .warn-icon { color: #D97706; }
+.warn-information .warn-icon { color: #2563EB; }
+.warn-body { flex: 1; min-width: 0; }
+.warn-solution { font-size: 0.8rem; background: rgba(108,71,255,0.07); padding: 0.4rem 0.65rem; border-radius: 8px; margin-top: 0.4rem; }
+.warn-severity-badge { font-size: 0.68rem; font-weight: 700; padding: 0.18rem 0.5rem; border-radius: 999px; text-transform: uppercase; }
+.warn-sev-critical { background: #FEE2E2; color: #991B1B; }
+.warn-sev-warning { background: #FEF3C7; color: #92400E; }
+.warn-sev-information { background: #DBEAFE; color: #1E40AF; }
+.sugg-card { background: #fff; border: 1px solid #E5E7EB; border-radius: 12px; padding: 1rem; height: 100%; }
+.sugg-icon { width: 36px; height: 36px; border-radius: 10px; background: rgba(108,71,255,0.1); color: #6C47FF; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; margin-bottom: 0.6rem; }
+.sugg-title { font-weight: 700; font-size: 0.9rem; margin-bottom: 4px; }
+.sugg-action { font-size: 0.78rem; color: #6C47FF; font-weight: 600; background: rgba(108,71,255,0.07); border-radius: 8px; padding: 0.3rem 0.6rem; }
+</style>
+{% endblock %}

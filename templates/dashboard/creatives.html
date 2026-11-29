@@ -1,0 +1,275 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="ds-card mb-4">
+    <div class="ds-card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <span class="ds-card-title"><i class="bi bi-images me-2 text-purple"></i>Creative Library — Upload Photos & Videos</span>
+        <span class="small text-muted">{{ assets|length }} creative(s) saved</span>
+    </div>
+    <div class="ds-card-body">
+
+        <!-- Upload Zone -->
+        <div class="creative-upload-zone" id="uploadZone">
+            <input type="file" id="creativeInput" multiple accept="image/*,video/*" hidden onchange="handleCreativeSelect(this)">
+            <div class="creative-drop-content" onclick="document.getElementById('creativeInput').click()">
+                <div class="creative-drop-icon"><i class="bi bi-cloud-arrow-up-fill"></i></div>
+                <div class="fw-semibold mb-1">Click to upload or drag & drop</div>
+                <div class="small text-muted">Photos: PNG, JPG, WEBP, GIF • Videos: MP4, MOV, WEBM • Max 15MB each</div>
+                <div class="small text-muted mt-1">Upload multiple files at once — AI will analyze each one</div>
+            </div>
+        </div>
+
+        <!-- Preview Strip (before upload) -->
+        <div id="previewStrip" class="creative-preview-strip mt-3" style="display:none;"></div>
+
+        <!-- Upload Controls -->
+        <div id="uploadControls" style="display:none;" class="mt-3 d-flex align-items-center gap-3 flex-wrap">
+            <select id="campaignSelect" class="form-select" style="max-width:280px;">
+                <option value="">Link to Campaign (optional)</option>
+                {% for c in campaigns %}
+                <option value="{{ c.id }}">{{ c.name }}</option>
+                {% endfor %}
+            </select>
+            <select id="langSelect" class="form-select" style="max-width:160px;">
+                <option value="en">AI in English</option>
+                <option value="ur">AI in Urdu</option>
+            </select>
+            <button class="btn-purple d-flex align-items-center px-4 py-2" onclick="uploadCreatives()" id="uploadBtn">
+                <i class="bi bi-stars me-2"></i>Upload & Get AI Analysis
+            </button>
+            <button class="btn btn-outline-secondary btn-sm" onclick="clearSelection()">Clear</button>
+        </div>
+
+        <!-- AI Analysis Results (after upload) -->
+        <div id="analysisResults" class="mt-4"></div>
+    </div>
+</div>
+
+<!-- Saved Creatives -->
+{% if assets %}
+<div class="ds-card">
+    <div class="ds-card-header">
+        <span class="ds-card-title"><i class="bi bi-collection me-2 text-purple"></i>All Creatives ({{ assets|length }})</span>
+    </div>
+    <div class="ds-card-body">
+        <div class="row g-3">
+            {% for a in assets %}
+            <div class="col-sm-6 col-lg-4" id="asset-{{ a.id }}">
+                <div class="creative-card">
+                    <!-- Preview -->
+                    <div class="creative-thumb">
+                        {% if a.file_type == 'video' %}
+                        <video src="{{ url_for('static', filename='uploads/' + a.filename) }}" controls class="creative-video"></video>
+                        {% else %}
+                        <img src="{{ url_for('static', filename='uploads/' + a.filename) }}" alt="{{ a.original_name }}" class="creative-img">
+                        {% endif %}
+                        <span class="creative-type-badge creative-type-{{ a.file_type }}">
+                            <i class="bi bi-{{ 'camera-video-fill' if a.file_type == 'video' else 'image-fill' }}"></i> {{ a.file_type|capitalize }}
+                        </span>
+                    </div>
+                    <!-- Info -->
+                    <div class="creative-info">
+                        <div class="creative-filename text-truncate fw-semibold small">{{ a.original_name }}</div>
+                        <div class="small text-muted">{{ (a.file_size / 1024)|round(1) }} KB • {{ a.created_at.strftime('%b %d') }}</div>
+                        {% if a.ai_headline %}
+                        <div class="creative-ai-box mt-2">
+                            <div class="creative-ai-label"><i class="bi bi-stars me-1 text-purple"></i>AI Suggestions</div>
+                            {% if a.ai_headline %}<div class="small"><strong>Headline:</strong> {{ a.ai_headline }}</div>{% endif %}
+                            {% if a.ai_cta %}<div class="small"><strong>CTA:</strong> {{ a.ai_cta }} | <strong>Placement:</strong> {{ a.ai_placement }}</div>{% endif %}
+                            {% if a.ai_primary_text %}<div class="small text-muted mt-1">{{ a.ai_primary_text }}</div>{% endif %}
+                            {% if a.ai_quality_feedback %}<div class="small text-warning mt-1"><i class="bi bi-info-circle me-1"></i>{{ a.ai_quality_feedback }}</div>{% endif %}
+                        </div>
+                        {% endif %}
+                        <div class="d-flex gap-2 mt-2">
+                            <button class="btn btn-sm btn-outline-danger" onclick="deleteCreative({{ a.id }})">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<style>
+.creative-upload-zone {
+    border: 2px dashed #C4B5FD; border-radius: 14px; background: rgba(108,71,255,0.03);
+    padding: 2.5rem 1rem; cursor: pointer; text-align: center; transition: all 0.2s;
+}
+.creative-upload-zone:hover { border-color: #6C47FF; background: rgba(108,71,255,0.06); }
+.creative-drop-icon { font-size: 2.5rem; color: #6C47FF; margin-bottom: 0.5rem; }
+.creative-preview-strip { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.creative-preview-chip {
+    display: flex; align-items: center; gap: 0.5rem; background: #F8F9FF;
+    border: 1px solid #E5E7EB; border-radius: 10px; padding: 0.4rem 0.65rem; max-width: 220px;
+}
+.creative-preview-thumb { width: 36px; height: 36px; object-fit: cover; border-radius: 6px; }
+.creative-preview-vid {
+    width: 36px; height: 36px; border-radius: 6px; background: #EDE9FE; color: #6C47FF;
+    display: flex; align-items: center; justify-content: center; font-size: 1.1rem; flex-shrink: 0;
+}
+.creative-preview-remove { border: none; background: transparent; color: #9CA3AF; cursor: pointer; font-size: 1rem; }
+.creative-preview-remove:hover { color: #EF4444; }
+.creative-card { background: #fff; border: 1px solid #E5E7EB; border-radius: 12px; overflow: hidden; height: 100%; }
+.creative-thumb { position: relative; background: #F3F4F6; }
+.creative-img { width: 100%; height: 160px; object-fit: cover; display: block; }
+.creative-video { width: 100%; height: 160px; object-fit: cover; display: block; }
+.creative-type-badge {
+    position: absolute; top: 8px; left: 8px; padding: 0.2rem 0.5rem; border-radius: 999px;
+    font-size: 0.7rem; font-weight: 600;
+}
+.creative-type-image { background: rgba(16,185,129,0.15); color: #065F46; }
+.creative-type-video { background: rgba(108,71,255,0.15); color: #4C1D95; }
+.creative-info { padding: 0.75rem; }
+.creative-ai-box { background: rgba(108,71,255,0.05); border-radius: 8px; padding: 0.5rem 0.6rem; border: 1px solid rgba(108,71,255,0.12); }
+.creative-ai-label { font-size: 0.72rem; font-weight: 700; color: #6C47FF; margin-bottom: 4px; }
+.creative-filename { font-size: 0.82rem; color: #111827; }
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]')?.content || '';
+let selectedFiles = [];
+
+function handleCreativeSelect(input) {
+    Array.from(input.files || []).forEach(f => {
+        if (selectedFiles.length < 10) selectedFiles.push(f);
+    });
+    input.value = '';
+    renderPreview();
+}
+
+function renderPreview() {
+    const strip = document.getElementById('previewStrip');
+    const controls = document.getElementById('uploadControls');
+    if (!selectedFiles.length) {
+        strip.style.display = 'none';
+        controls.style.display = 'none';
+        return;
+    }
+    strip.style.display = 'flex';
+    controls.style.display = 'flex';
+    strip.innerHTML = selectedFiles.map((f, i) => {
+        const isVid = /\.(mp4|mov|webm)$/i.test(f.name);
+        const preview = isVid
+            ? `<div class="creative-preview-vid"><i class="bi bi-camera-video-fill"></i></div>`
+            : `<img src="${URL.createObjectURL(f)}" class="creative-preview-thumb" alt="">`;
+        return `<div class="creative-preview-chip">
+            ${preview}
+            <div style="min-width:0;flex:1;">
+                <div class="small fw-semibold text-truncate" style="max-width:120px;">${f.name}</div>
+                <div class="small text-muted">${isVid?'Video':'Photo'} · ${(f.size/1024).toFixed(0)}KB</div>
+            </div>
+            <button class="creative-preview-remove" onclick="removeFile(${i})">×</button>
+        </div>`;
+    }).join('');
+}
+
+function removeFile(idx) {
+    selectedFiles.splice(idx, 1);
+    renderPreview();
+}
+
+function clearSelection() {
+    selectedFiles = [];
+    renderPreview();
+    document.getElementById('analysisResults').innerHTML = '';
+}
+
+async function uploadCreatives() {
+    if (!selectedFiles.length) return;
+    const btn = document.getElementById('uploadBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Uploading & Analyzing…';
+
+    const formData = new FormData();
+    selectedFiles.forEach(f => formData.append('files', f));
+    formData.append('campaign_id', document.getElementById('campaignSelect').value || '');
+    formData.append('language', document.getElementById('langSelect').value);
+    formData.append('csrf_token', CSRF_TOKEN);
+
+    try {
+        const res = await fetch('/api/creative/upload', {
+            method: 'POST',
+            headers: { 'X-CSRFToken': CSRF_TOKEN },
+            body: formData
+        });
+        const data = await res.json();
+        if (data.success) {
+            renderAnalysisResults(data.files, data.skipped || []);
+            selectedFiles = [];
+            renderPreview();
+            setTimeout(() => location.reload(), 3000);
+        } else {
+            document.getElementById('analysisResults').innerHTML = `<div class="ds-ad-alert ds-ad-alert-danger"><i class="bi bi-exclamation-octagon-fill me-2"></i>${data.error}</div>`;
+        }
+    } catch(e) {
+        document.getElementById('analysisResults').innerHTML = `<div class="ds-ad-alert ds-ad-alert-danger"><i class="bi bi-exclamation-octagon-fill me-2"></i>Upload failed. Please try again.</div>`;
+    }
+    btn.disabled = false;
+    btn.innerHTML = '<i class="bi bi-stars me-2"></i>Upload & Get AI Analysis';
+}
+
+function renderAnalysisResults(files, skipped) {
+    const container = document.getElementById('analysisResults');
+    let html = `<div class="ds-ad-alert ds-ad-alert-ok mb-3"><i class="bi bi-check-circle-fill me-2"></i><strong>${files.length} creative(s) uploaded</strong> — AI analysis complete! Page refreshing in 3s…</div>`;
+    html += '<div class="row g-3">';
+    files.forEach(f => {
+        const isVid = f.type === 'video';
+        html += `<div class="col-sm-6 col-lg-4">
+            <div class="creative-card">
+                <div class="creative-thumb" style="background:#F3F4F6;display:flex;align-items:center;justify-content:center;min-height:100px;">
+                    <span class="creative-type-badge creative-type-${f.type}" style="position:static;display:block;text-align:center;">
+                        <i class="bi bi-${isVid?'camera-video-fill':'image-fill'}"></i> ${f.type.charAt(0).toUpperCase()+f.type.slice(1)}
+                    </span>
+                </div>
+                <div class="creative-info">
+                    <div class="fw-semibold small text-truncate">${f.original_name}</div>
+                    <div class="small text-muted">${f.size_kb} KB</div>
+                    ${f.ai_headline ? `<div class="creative-ai-box mt-2">
+                        <div class="creative-ai-label"><i class="bi bi-stars me-1"></i>AI Suggestions</div>
+                        <div class="small"><strong>Headline:</strong> ${f.ai_headline}</div>
+                        <div class="small"><strong>CTA:</strong> ${f.ai_cta} | <strong>Placement:</strong> ${f.ai_placement}</div>
+                        <div class="small text-muted mt-1">${f.ai_primary_text}</div>
+                        ${f.ai_quality_feedback?`<div class="small text-warning mt-1"><i class="bi bi-info-circle me-1"></i>${f.ai_quality_feedback}</div>`:''}
+                    </div>` : ''}
+                </div>
+            </div>
+        </div>`;
+    });
+    if (skipped.length) {
+        html += `<div class="col-12"><div class="ds-ad-alert ds-ad-alert-warning"><i class="bi bi-exclamation-triangle-fill me-2"></i>Skipped (unsupported): ${skipped.join(', ')}</div></div>`;
+    }
+    html += '</div>';
+    container.innerHTML = html;
+}
+
+async function deleteCreative(id) {
+    if (!confirm('Delete this creative?')) return;
+    const res = await fetch('/api/creative/delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF_TOKEN },
+        body: JSON.stringify({ id: id, csrf_token: CSRF_TOKEN })
+    });
+    const data = await res.json();
+    if (data.success) {
+        const el = document.getElementById(`asset-${id}`);
+        if (el) el.remove();
+    }
+}
+
+// Drag & drop
+const zone = document.getElementById('uploadZone');
+zone.addEventListener('dragover', e => { e.preventDefault(); zone.style.borderColor='#6C47FF'; });
+zone.addEventListener('dragleave', () => { zone.style.borderColor='#C4B5FD'; });
+zone.addEventListener('drop', e => {
+    e.preventDefault();
+    zone.style.borderColor = '#C4B5FD';
+    Array.from(e.dataTransfer.files).forEach(f => { if (selectedFiles.length < 10) selectedFiles.push(f); });
+    renderPreview();
+});
+</script>
+{% endblock %}

@@ -1,73 +1,150 @@
 {% extends "base.html" %}
 {% block content %}
+
+{% if is_first_time %}
+<div class="ds-card mb-4" style="border-left:4px solid #6C47FF;background:linear-gradient(90deg,rgba(108,71,255,0.06),transparent);">
+    <div class="ds-card-body">
+        <h5 class="fw-bold mb-1"><i class="bi bi-building-add me-2 text-purple"></i>Welcome! Create Your Business Profile First</h5>
+        <p class="small text-muted mb-0">Complete your business profile below. After saving, you'll be redirected to the AI Campaign Assistant to start creating ads.</p>
+    </div>
+</div>
+{% endif %}
+
 <div class="row g-4">
-    <div class="col-lg-7">
-        <div class="am-card">
-            <div class="am-card-header">
-                <span class="am-card-title">{{ 'Edit Business Profile' if editing else 'Add Business Profile' }}</span>
+    <div class="{% if businesses and not is_first_time %}col-lg-7{% else %}col-12{% endif %}">
+        <div class="ds-card">
+            <div class="ds-card-header">
+                <span class="ds-card-title">{{ 'Edit Business Profile' if editing else ('Step 1: Create Business Profile' if is_first_time else 'Add Business Profile') }}</span>
                 {% if editing %}
                     <a href="{{ url_for('dashboard_business') }}" class="btn btn-sm btn-outline-secondary">Cancel Edit</a>
                 {% endif %}
             </div>
-            <div class="am-card-body">
-                <form method="POST" action="">
+            <div class="ds-card-body">
+                <form method="POST" action="" enctype="multipart/form-data">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     {% if editing %}
                         <input type="hidden" name="id" value="{{ editing.id }}">
                     {% endif %}
 
                     <div class="row g-3">
+                        <!-- Business Identity -->
+                        <div class="col-12"><div class="small fw-bold text-purple text-uppercase mb-1"><i class="bi bi-building me-1"></i>Business Identity</div></div>
                         <div class="col-md-6">
-                            <label class="am-form-label">Business Name *</label>
+                            <label class="form-label small fw-semibold">Business Name <span class="text-danger">*</span></label>
                             <input type="text" name="business_name" class="form-control" required
                                    value="{{ editing.business_name if editing else '' }}" placeholder="e.g., GreenScape Landscaping">
                         </div>
                         <div class="col-md-6">
-                            <label class="am-form-label">Industry</label>
+                            <label class="form-label small fw-semibold">Business Category</label>
+                            <select name="business_category" class="form-select">
+                                <option value="">Select Category</option>
+                                {% for cat in ['E-Commerce', 'Retail', 'Real Estate', 'Education', 'Healthcare', 'Food & Restaurant', 'Fashion & Clothing', 'Technology', 'Services', 'Beauty & Wellness', 'Travel & Tourism', 'Finance', 'Other'] %}
+                                <option value="{{ cat }}" {{ 'selected' if editing and editing.business_category == cat else '' }}>{{ cat }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Industry</label>
                             <input type="text" name="industry" class="form-control"
-                                   value="{{ editing.industry or '' if editing else '' }}" placeholder="e.g., E-Commerce, Real Estate, SaaS">
+                                   value="{{ editing.industry or '' if editing else '' }}" placeholder="e.g., SaaS, Fashion, Real Estate">
                         </div>
                         <div class="col-md-6">
-                            <label class="am-form-label">Business Location</label>
-                            <input type="text" name="location" class="form-control"
-                                   value="{{ editing.location or '' if editing else '' }}" placeholder="e.g., Lahore, Pakistan / Dubai, UAE">
-                        </div>
-                        <div class="col-md-6">
-                            <label class="am-form-label">Website URL</label>
+                            <label class="form-label small fw-semibold">Website URL (optional)</label>
                             <input type="text" name="website_url" class="form-control"
-                                   value="{{ editing.website_url or '' if editing else '' }}" placeholder="https://example.com or example.com">
+                                   value="{{ editing.website_url or '' if editing else '' }}" placeholder="https://example.com">
                         </div>
                         <div class="col-12">
-                            <label class="am-form-label">Products &amp; Services</label>
-                            <textarea name="products_services" rows="3" class="form-control"
-                                      placeholder="Describe your main products or services...">{{ editing.products_services or '' if editing else '' }}</textarea>
+                            <label class="form-label small fw-semibold">Business Description</label>
+                            <textarea name="business_description" rows="2" class="form-control"
+                                      placeholder="Briefly describe what your business does...">{{ editing.business_description or '' if editing else '' }}</textarea>
                         </div>
                         <div class="col-12">
-                            <label class="am-form-label">Target Audience</label>
+                            <label class="form-label small fw-semibold">Products &amp; Services</label>
+                            <textarea name="products_services" rows="2" class="form-control"
+                                      placeholder="List your main products or services...">{{ editing.products_services or '' if editing else '' }}</textarea>
+                        </div>
+
+                        <!-- Target Market -->
+                        <div class="col-12 mt-3"><div class="small fw-bold text-purple text-uppercase mb-1"><i class="bi bi-geo-alt me-1"></i>Target Market</div></div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Target Country</label>
+                            <input type="text" name="target_country" class="form-control"
+                                   value="{{ editing.target_country or '' if editing else '' }}" placeholder="e.g., Pakistan">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Target City</label>
+                            <input type="text" name="target_city" class="form-control"
+                                   value="{{ editing.target_city or '' if editing else '' }}" placeholder="e.g., Lahore, Karachi">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Target Customer Type</label>
+                            <select name="target_customer_type" class="form-select">
+                                <option value="">Select</option>
+                                {% for ct in ['B2C (Consumers)', 'B2B (Businesses)', 'Both B2B & B2C'] %}
+                                <option value="{{ ct }}" {{ 'selected' if editing and editing.target_customer_type == ct else '' }}>{{ ct }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold">Target Audience</label>
                             <textarea name="target_audience" rows="2" class="form-control"
-                                      placeholder="Age, gender, interests, income level, location...">{{ editing.target_audience or '' if editing else '' }}</textarea>
+                                      placeholder="Age group, gender, interests, income level...">{{ editing.target_audience or '' if editing else '' }}</textarea>
                         </div>
                         <div class="col-12">
-                            <label class="am-form-label">Marketing Objectives</label>
+                            <label class="form-label small fw-semibold">Marketing Objectives</label>
                             <input type="text" name="marketing_goals" class="form-control"
-                                   value="{{ editing.marketing_goals or '' if editing else '' }}" placeholder="e.g., Lead Generation, Online Sales, Brand Awareness">
+                                   value="{{ editing.marketing_goals or '' if editing else '' }}" placeholder="e.g., Lead Generation, Sales, Brand Awareness">
                         </div>
+
+                        <!-- Contact Info -->
+                        <div class="col-12 mt-3"><div class="small fw-bold text-purple text-uppercase mb-1"><i class="bi bi-envelope me-1"></i>Contact Information</div></div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Business Email</label>
+                            <input type="email" name="business_email" class="form-control"
+                                   value="{{ editing.business_email or '' if editing else '' }}" placeholder="info@yourbusiness.com">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Contact Number</label>
+                            <input type="text" name="contact_number" class="form-control"
+                                   value="{{ editing.contact_number or '' if editing else '' }}" placeholder="+92 300 1234567">
+                        </div>
+
+                        <!-- Budget -->
+                        <div class="col-12 mt-3"><div class="small fw-bold text-purple text-uppercase mb-1"><i class="bi bi-cash me-1"></i>Budget</div></div>
                         <div class="col-md-8">
-                            <label class="am-form-label">Monthly Advertising Budget</label>
+                            <label class="form-label small fw-semibold">Monthly Advertising Budget</label>
                             <input type="number" step="0.01" min="0" name="monthly_budget" class="form-control"
                                    value="{{ editing.monthly_budget if editing else 50000 }}">
                         </div>
                         <div class="col-md-4">
-                            <label class="am-form-label">Currency</label>
+                            <label class="form-label small fw-semibold">Currency</label>
                             <select name="currency" class="form-select">
                                 {% for cur in ['PKR', 'USD', 'AED', 'GBP', 'EUR'] %}
                                     <option value="{{ cur }}" {{ 'selected' if (editing and editing.currency == cur) or (not editing and cur == 'PKR') else '' }}>{{ cur }}</option>
                                 {% endfor %}
                             </select>
                         </div>
-                        <div class="col-12">
-                            <button type="submit" class="btn btn-purple px-4">
-                                <i class="bi bi-save me-2"></i>{{ 'Update Business' if editing else 'Save Business Profile' }}
+
+                        <!-- Brand Uploads -->
+                        <div class="col-12 mt-3"><div class="small fw-bold text-purple text-uppercase mb-1"><i class="bi bi-image me-1"></i>Brand Identity</div></div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Business Logo</label>
+                            {% if editing and editing.logo_path %}
+                            <div class="mb-2"><img src="{{ url_for('static', filename='uploads/' + editing.logo_path) }}" alt="Logo" style="max-height:48px;border-radius:8px;border:1px solid #E5E7EB;"></div>
+                            {% endif %}
+                            <input type="file" name="logo" class="form-control form-control-sm" accept="image/*">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Brand Icon</label>
+                            {% if editing and editing.brand_icon_path %}
+                            <div class="mb-2"><img src="{{ url_for('static', filename='uploads/' + editing.brand_icon_path) }}" alt="Icon" style="max-height:48px;border-radius:8px;border:1px solid #E5E7EB;"></div>
+                            {% endif %}
+                            <input type="file" name="brand_icon" class="form-control form-control-sm" accept="image/*">
+                        </div>
+
+                        <div class="col-12 mt-3">
+                            <button type="submit" class="btn-purple px-4 py-2">
+                                <i class="bi bi-save me-2"></i>{{ 'Update Business' if editing else ('Save & Go to AI Campaign Assistant →' if is_first_time else 'Save Business Profile') }}
                             </button>
                         </div>
                     </div>
@@ -76,26 +153,32 @@
         </div>
     </div>
 
+    {% if businesses and not is_first_time %}
     <div class="col-lg-5">
-        <div class="am-card">
-            <div class="am-card-header">
-                <span class="am-card-title">Saved Businesses ({{ businesses|length }})</span>
+        <div class="ds-card">
+            <div class="ds-card-header">
+                <span class="ds-card-title">Saved Businesses ({{ businesses|length }})</span>
             </div>
-            <div class="am-card-body">
+            <div class="ds-card-body">
                 {% if not businesses %}
-                    <div class="am-empty py-4">
+                    <div class="ds-empty py-4">
                         <i class="bi bi-building"></i>
                         <p class="mt-2 mb-0">No business profiles saved yet.</p>
                     </div>
                 {% else %}
                     {% for b in businesses %}
-                    <div class="border rounded p-3 mb-3">
+                    <div class="border rounded p-3 mb-3" style="border-color:#E5E7EB !important;">
                         <div class="d-flex justify-content-between align-items-start">
-                            <div>
-                                <h6 class="fw-bold mb-1">{{ b.business_name }}</h6>
-                                <div class="small text-muted">{{ b.industry or 'General' }} &bull; {{ b.location or 'N/A' }}</div>
-                                <div class="small fw-semibold text-purple mt-1">
-                                    Budget: {{ format_money(b.monthly_budget, b.currency) }}/mo
+                            <div class="d-flex align-items-center gap-2">
+                                {% if b.logo_path %}
+                                <img src="{{ url_for('static', filename='uploads/' + b.logo_path) }}" alt="Logo" style="width:40px;height:40px;border-radius:8px;object-fit:cover;border:1px solid #E5E7EB;">
+                                {% else %}
+                                <div style="width:40px;height:40px;border-radius:8px;background:linear-gradient(135deg,#6C47FF,#A855F7);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:1rem;">{{ b.business_name[0]|upper }}</div>
+                                {% endif %}
+                                <div>
+                                    <h6 class="fw-bold mb-0" style="font-size:.92rem;">{{ b.business_name }}</h6>
+                                    <div class="small text-muted">{{ b.business_category or b.industry or 'General' }} &bull; {{ b.target_country or b.location or 'N/A' }}</div>
+                                    <div class="small fw-semibold text-purple mt-1">Budget: {{ format_money(b.monthly_budget, b.currency) }}/mo</div>
                                 </div>
                             </div>
                             <div class="d-flex gap-1">
@@ -114,5 +197,6 @@
             </div>
         </div>
     </div>
+    {% endif %}
 </div>
 {% endblock %}
